@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import InvoiceModal from "@/components/invoices/InvoiceModal";
-import { Badge, PageLoader } from "@/components/ui";
 import { invoicesApi, remindersApi } from "@/lib/api";
 import { fmtKES, fmtDate, isOverdue } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -14,6 +13,25 @@ const TABS = [
   { key:"overdue", label:"Overdue" },
 ];
 
+/* Normalise phone → WhatsApp-compatible (remove +, leading 0 → 254) */
+function waPhone(phone) {
+  if (!phone) return null;
+  const clean = phone.replace(/[\s\-\(\)]/g, "");
+  if (clean.startsWith("+"))  return clean.slice(1);
+  if (clean.startsWith("07")) return "254" + clean.slice(1);
+  if (clean.startsWith("01")) return "254" + clean.slice(1);
+  return clean;
+}
+
+function waLink(inv) {
+  const phone = waPhone(inv.client?.phone);
+  if (!phone) return null;
+  const msg = encodeURIComponent(
+    `Hello ${inv.client?.name},\n\nThis is a reminder that *Invoice ${inv.invoiceNumber}* for *${fmtKES(inv.total)}* is due on ${fmtDate(inv.dueAt)}.\n\nKindly arrange payment at your earliest convenience.\n\nThank you.`
+  );
+  return `https://wa.me/${phone}?text=${msg}`;
+}
+
 export default function InvoicesPage() {
   const [invoices,  setInvoices]  = useState([]);
   const [stats,     setStats]     = useState(null);
@@ -22,7 +40,9 @@ export default function InvoicesPage() {
   const [search,    setSearch]    = useState("");
   const [newModal,  setNewModal]  = useState(false);
   const [editInv,   setEditInv]   = useState(null);
-  const [menuOpen,  setMenuOpen]  = useState(null);
+
+  // Fixed-position menu state
+  const [menu, setMenu] = useState(null); // { invId, x, y }
   const menuRef = useRef(null);
 
   const load = useCallback(async () => {
@@ -45,11 +65,20 @@ export default function InvoicesPage() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Close menu on outside click
   useEffect(() => {
-    const handler = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(null); };
+    const handler = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(null);
+    };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  const openMenu = (e, invId) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenu(menu?.invId === invId ? null : { invId, x: rect.right, y: rect.bottom + 6 });
+  };
 
   const markPaid   = async (id) => { try { await invoicesApi.markPaid(id);   toast.success("Marked as paid ✓"); load(); } catch (e) { toast.error(e?.error || "Failed"); } };
   const markUnpaid = async (id) => { try { await invoicesApi.markUnpaid(id); toast.success("Marked as unpaid");  load(); } catch (e) { toast.error(e?.error || "Failed"); } };
@@ -57,10 +86,11 @@ export default function InvoicesPage() {
     if (!confirm("Cancel this invoice? This cannot be undone.")) return;
     try { await invoicesApi.delete(id); toast.success("Invoice cancelled"); load(); } catch (e) { toast.error(e?.error || "Failed"); }
   };
-  const sendReminder = async (inv) => {
+  const sendEmailReminder = async (inv) => {
+    if (!inv.client?.email) return toast.error("This client has no email address on file");
     try {
       await remindersApi.send({ invoiceId: inv.id, channel: "email" });
-      toast.success("Reminder sent ✓");
+      toast.success("Email reminder sent ✓");
     } catch { toast.error("Could not send reminder — check email settings"); }
   };
 
@@ -72,13 +102,11 @@ export default function InvoicesPage() {
     overdue: invoices.filter(i => i.status === "unpaid" && i.dueAt < todayStr).length,
   };
 
+  const activeInv = invoices.find(i => i.id === menu?.invId);
+
   return (
     <AppLayout title="Invoices" unpaidCount={stats?.unpaidCount || 0}
-      actions={
-        <button onClick={() => setNewModal(true)} style={primaryBtn}>
-          ＋ New Invoice
-        </button>
-      }
+      actions={<button onClick={() => setNewModal(true)} style={primaryBtn}>＋ New Invoice</button>}
     >
       {/* Filter tabs + search */}
       <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:20, flexWrap:"wrap" }}>
@@ -87,11 +115,12 @@ export default function InvoicesPage() {
             <button key={t.key} onClick={() => setFilter(t.key)} style={{
               padding:"6px 14px", borderRadius:7, fontSize:12, fontWeight:600, cursor:"pointer", border:"none",
               background: filter === t.key ? "#16a34a" : "transparent",
-              color: filter === t.key ? "#fff" : "#6b7280",
-              transition:"all 0.15s",
+              color: filter === t.key ? "#fff" : "#6b7280", transition:"all 0.15s",
             }}>
               {t.label}
-              <span style={{ marginLeft:5, fontSize:11, opacity: filter === t.key ? 0.85 : 0.6 }}>({counts[t.key] || 0})</span>
+              <span style={{ marginLeft:5, fontSize:11, opacity: filter === t.key ? 0.85 : 0.6 }}>
+                ({counts[t.key] || 0})
+              </span>
             </button>
           ))}
         </div>
@@ -103,14 +132,14 @@ export default function InvoicesPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <div style={{ background:"#fff", borderRadius:16, border:"1px solid #e5eaf0", overflow:"hidden", boxShadow:"0 1px 4px rgba(0,0,0,0.04)" }}>
+      {/* Table — no overflow:hidden so fixed menu works */}
+      <div style={{ background:"#fff", borderRadius:16, border:"1px solid #e5eaf0", boxShadow:"0 1px 4px rgba(0,0,0,0.04)" }}>
         {loading ? (
-          <div style={{ display:"flex", justifyContent:"center", padding:60 }}>
-            <div style={{ width:32, height:32, border:"3px solid #e5eaf0", borderTopColor:"#16a34a", borderRadius:"50%", animation:"spin 0.8s linear infinite" }} />
+          <div style={{ display:"flex", justifyContent:"center", padding:60, borderRadius:16 }}>
+            <Spinner />
           </div>
         ) : invoices.length === 0 ? (
-          <div style={{ padding:"64px 24px", textAlign:"center" }}>
+          <div style={{ padding:"64px 24px", textAlign:"center", borderRadius:16 }}>
             <div style={{ fontSize:48, marginBottom:12, opacity:0.3 }}>📄</div>
             <div style={{ fontWeight:700, fontSize:15, color:"#374151", marginBottom:6 }}>No invoices found</div>
             <div style={{ fontSize:13, color:"#6b7280", marginBottom:20 }}>
@@ -122,87 +151,120 @@ export default function InvoicesPage() {
           </div>
         ) : (
           <>
-            <table style={{ width:"100%", borderCollapse:"collapse" }}>
-              <thead>
-                <tr style={{ background:"#f9fafb", borderBottom:"1px solid #f0f4f8" }}>
-                  {["Invoice #","Client","Amount","Status","Due Date","Actions"].map(h => (
-                    <th key={h} style={{ padding:"11px 20px", textAlign:"left", fontSize:11, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:"0.07em", whiteSpace:"nowrap" }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map(inv => {
-                  const ovd = isOverdue(inv.dueAt, inv.status);
-                  return (
-                    <tr key={inv.id} style={{ borderBottom:"1px solid #f7f8fb" }}
-                      onMouseEnter={e => e.currentTarget.style.background="#fafbfc"}
-                      onMouseLeave={e => e.currentTarget.style.background=""}
-                    >
-                      <td style={td}>
-                        <span style={{ fontWeight:700, color:"#16a34a", fontSize:13 }}>{inv.invoiceNumber}</span>
-                      </td>
-                      <td style={td}>
-                        <div style={{ fontWeight:600, color:"#111827" }}>{inv.client?.name}</div>
-                        {inv.client?.email && <div style={{ fontSize:11, color:"#9ca3af", marginTop:1 }}>{inv.client.email}</div>}
-                      </td>
-                      <td style={td}>
-                        <span style={{ fontWeight:700, fontSize:14 }}>{fmtKES(inv.total)}</span>
-                      </td>
-                      <td style={td}>
-                        <InvBadge status={inv.status} dueAt={inv.dueAt} />
-                      </td>
-                      <td style={{ ...td, color: ovd ? "#dc2626" : "#6b7280", fontWeight: ovd ? 600 : 400 }}>
-                        {fmtDate(inv.dueAt)}
-                        {ovd && <div style={{ fontSize:10, color:"#dc2626", marginTop:1 }}>Past due</div>}
-                      </td>
-                      <td style={td}>
-                        <div style={{ display:"flex", gap:6, alignItems:"center" }}>
-                          {inv.status === "unpaid" && (
-                            <button onClick={() => markPaid(inv.id)} style={{ background:"#f0fdf4", border:"1.5px solid #86efac", color:"#16a34a", borderRadius:7, padding:"5px 11px", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
-                              ✓ Mark Paid
-                            </button>
-                          )}
-                          {inv.status === "paid" && (
-                            <button onClick={() => markUnpaid(inv.id)} style={{ background:"#f9fafb", border:"1px solid #e5e7eb", color:"#6b7280", borderRadius:7, padding:"5px 11px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-                              ↩ Undo
-                            </button>
-                          )}
-                          {/* More menu */}
-                          <div style={{ position:"relative" }}>
-                            <button onClick={() => setMenuOpen(menuOpen === inv.id ? null : inv.id)}
-                              style={{ background:"#f9fafb", border:"1px solid #e5e7eb", color:"#6b7280", borderRadius:7, padding:"5px 9px", fontSize:13, cursor:"pointer" }}>
+            {/* Rounded top corners via header */}
+            <div style={{ borderRadius:"16px 16px 0 0", overflow:"hidden" }}>
+              <table style={{ width:"100%", borderCollapse:"collapse" }}>
+                <thead>
+                  <tr style={{ background:"#f9fafb", borderBottom:"1px solid #f0f4f8" }}>
+                    {["Invoice #","Client","Amount","Status","Due Date","Actions"].map(h => (
+                      <th key={h} style={{ padding:"11px 20px", textAlign:"left", fontSize:11, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:"0.07em", whiteSpace:"nowrap" }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map(inv => {
+                    const ovd = isOverdue(inv.dueAt, inv.status);
+                    const wa  = waLink(inv);
+                    return (
+                      <tr key={inv.id} style={{ borderBottom:"1px solid #f7f8fb" }}
+                        onMouseEnter={e => e.currentTarget.style.background="#fafbfc"}
+                        onMouseLeave={e => e.currentTarget.style.background=""}
+                      >
+                        <td style={td}><span style={{ fontWeight:700, color:"#16a34a", fontSize:13 }}>{inv.invoiceNumber}</span></td>
+                        <td style={td}>
+                          <div style={{ fontWeight:600, color:"#111827" }}>{inv.client?.name}</div>
+                          <div style={{ fontSize:11, color:"#9ca3af", marginTop:1 }}>
+                            {inv.client?.email || ""}
+                            {inv.client?.phone && <span style={{ marginLeft: inv.client?.email ? 6 : 0 }}>· {inv.client.phone}</span>}
+                          </div>
+                        </td>
+                        <td style={td}><span style={{ fontWeight:700, fontSize:14 }}>{fmtKES(inv.total)}</span></td>
+                        <td style={td}><InvBadge status={inv.status} dueAt={inv.dueAt} /></td>
+                        <td style={{ ...td, color: ovd ? "#dc2626" : "#6b7280", fontWeight: ovd ? 600 : 400 }}>
+                          {fmtDate(inv.dueAt)}
+                          {ovd && <div style={{ fontSize:10, color:"#dc2626", marginTop:1 }}>Past due</div>}
+                        </td>
+                        <td style={td}>
+                          <div style={{ display:"flex", gap:6, alignItems:"center" }}>
+                            {inv.status === "unpaid" && (
+                              <button onClick={() => markPaid(inv.id)} style={{ background:"#f0fdf4", border:"1.5px solid #86efac", color:"#16a34a", borderRadius:7, padding:"5px 11px", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+                                ✓ Mark Paid
+                              </button>
+                            )}
+                            {inv.status === "paid" && (
+                              <button onClick={() => markUnpaid(inv.id)} style={{ background:"#f9fafb", border:"1px solid #e5e7eb", color:"#6b7280", borderRadius:7, padding:"5px 11px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                                ↩ Undo
+                              </button>
+                            )}
+                            <button onClick={(e) => openMenu(e, inv.id)}
+                              style={{ background: menu?.invId === inv.id ? "#f0fdf4" : "#f9fafb", border:`1px solid ${menu?.invId === inv.id ? "#86efac" : "#e5e7eb"}`, color: menu?.invId === inv.id ? "#16a34a" : "#6b7280", borderRadius:7, padding:"5px 10px", fontSize:14, cursor:"pointer", lineHeight:1, fontWeight:700 }}>
                               ···
                             </button>
-                            {menuOpen === inv.id && (
-                              <div ref={menuRef} style={{ position:"absolute", right:0, top:"calc(100% + 6px)", background:"#fff", border:"1px solid #e5eaf0", borderRadius:10, boxShadow:"0 8px 24px rgba(0,0,0,0.12)", zIndex:50, minWidth:160, overflow:"hidden" }}>
-                                {inv.status !== "paid" && (
-                                  <MenuItem onClick={() => { setEditInv(inv); setMenuOpen(null); }}>✏️ Edit Invoice</MenuItem>
-                                )}
-                                {inv.status === "unpaid" && (
-                                  <MenuItem onClick={() => { sendReminder(inv); setMenuOpen(null); }}>🔔 Send Reminder</MenuItem>
-                                )}
-                                {inv.status !== "paid" && (
-                                  <MenuItem danger onClick={() => { cancel(inv.id); setMenuOpen(null); }}>✕ Cancel Invoice</MenuItem>
-                                )}
-                                {inv.status === "paid" && (
-                                  <MenuItem onClick={() => setMenuOpen(null)}>✓ Invoice Paid</MenuItem>
-                                )}
-                              </div>
-                            )}
                           </div>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div style={{ padding:"10px 20px", borderTop:"1px solid #f0f4f8", fontSize:12, color:"#9ca3af" }}>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ padding:"10px 20px", borderTop:"1px solid #f0f4f8", fontSize:12, color:"#9ca3af", borderRadius:"0 0 16px 16px" }}>
               {invoices.length} invoice{invoices.length !== 1 ? "s" : ""}
             </div>
           </>
         )}
       </div>
+
+      {/* Fixed-position dropdown — escapes all overflow contexts */}
+      {menu && activeInv && (
+        <div ref={menuRef} style={{
+          position:"fixed",
+          right: window.innerWidth - menu.x,
+          top: menu.y,
+          background:"#fff", border:"1px solid #e5eaf0",
+          borderRadius:12, boxShadow:"0 8px 28px rgba(0,0,0,0.14)",
+          zIndex:9999, minWidth:200, overflow:"hidden",
+        }}>
+          {/* Invoice info header */}
+          <div style={{ padding:"10px 14px", borderBottom:"1px solid #f0f4f8", background:"#f9fafb" }}>
+            <div style={{ fontSize:11, fontWeight:700, color:"#16a34a" }}>{activeInv.invoiceNumber}</div>
+            <div style={{ fontSize:12, color:"#6b7280" }}>{activeInv.client?.name}</div>
+          </div>
+
+          {activeInv.status !== "paid" && (
+            <MenuItem onClick={() => { setEditInv(activeInv); setMenu(null); }}>
+              ✏️  Edit Invoice
+            </MenuItem>
+          )}
+          {activeInv.status === "unpaid" && (
+            <MenuItem onClick={() => { sendEmailReminder(activeInv); setMenu(null); }}>
+              📧  Send Email Reminder
+            </MenuItem>
+          )}
+          {activeInv.status === "unpaid" && waLink(activeInv) && (
+            <MenuItem onClick={() => { window.open(waLink(activeInv), "_blank"); setMenu(null); }}>
+              <span style={{ display:"flex", alignItems:"center", gap:6 }}>
+                <WAIcon /> Send WhatsApp Reminder
+              </span>
+            </MenuItem>
+          )}
+          {activeInv.status === "unpaid" && !waLink(activeInv) && (
+            <div style={{ padding:"9px 14px", fontSize:12, color:"#9ca3af", display:"flex", alignItems:"center", gap:6 }}>
+              <WAIcon muted /> WhatsApp — add phone to client
+            </div>
+          )}
+          {activeInv.status !== "paid" && (
+            <MenuItem danger onClick={() => { cancel(activeInv.id); setMenu(null); }}>
+              ✕  Cancel Invoice
+            </MenuItem>
+          )}
+          {activeInv.status === "paid" && (
+            <MenuItem onClick={() => { markUnpaid(activeInv.id); setMenu(null); }}>
+              ↩  Mark as Unpaid
+            </MenuItem>
+          )}
+        </div>
+      )}
 
       <InvoiceModal open={newModal}  onClose={() => setNewModal(false)} onCreated={load} />
       <InvoiceModal open={!!editInv} onClose={() => setEditInv(null)}   onCreated={() => { setEditInv(null); load(); }} invoice={editInv} />
@@ -213,7 +275,7 @@ export default function InvoicesPage() {
 
 function MenuItem({ children, onClick, danger }) {
   return (
-    <button onClick={onClick} style={{ display:"block", width:"100%", textAlign:"left", padding:"10px 14px", background:"transparent", border:"none", fontSize:13, cursor:"pointer", color: danger ? "#dc2626" : "#374151", fontFamily:"Outfit,sans-serif" }}
+    <button onClick={onClick} style={{ display:"flex", alignItems:"center", width:"100%", textAlign:"left", padding:"10px 14px", background:"transparent", border:"none", fontSize:13, cursor:"pointer", color: danger ? "#dc2626" : "#374151", fontFamily:"Outfit,sans-serif", gap:8 }}
       onMouseEnter={e => e.currentTarget.style.background = danger ? "#fef2f2" : "#f9fafb"}
       onMouseLeave={e => e.currentTarget.style.background = "transparent"}
     >{children}</button>
@@ -222,12 +284,24 @@ function MenuItem({ children, onClick, danger }) {
 
 function InvBadge({ status, dueAt }) {
   let label="Unpaid", bg="#fffbeb", color="#d97706", border="#fde68a";
-  if (status === "paid")      { label="Paid ✓"; bg="#f0fdf4"; color="#16a34a"; border="#86efac"; }
+  if (status === "paid")      { label="Paid ✓";    bg="#f0fdf4"; color="#16a34a"; border="#86efac"; }
   if (status === "cancelled") { label="Cancelled"; bg="#f9fafb"; color="#6b7280"; border="#e5e7eb"; }
   if (status === "unpaid" && dueAt < new Date().toISOString().slice(0,10)) {
     label="Overdue"; bg="#fef2f2"; color="#dc2626"; border="#fca5a5";
   }
   return <span style={{ background:bg, color, border:`1.5px solid ${border}`, borderRadius:20, padding:"3px 10px", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>{label}</span>;
+}
+
+function Spinner() {
+  return <div style={{ width:32, height:32, border:"3px solid #e5eaf0", borderTopColor:"#16a34a", borderRadius:"50%", animation:"spin 0.8s linear infinite" }} />;
+}
+
+function WAIcon({ muted }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill={muted ? "#9ca3af" : "#22c55e"}>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+    </svg>
+  );
 }
 
 const primaryBtn = { background:"linear-gradient(135deg,#16a34a,#22c55e)", color:"#fff", border:"none", borderRadius:9, padding:"9px 18px", fontSize:13, fontWeight:700, cursor:"pointer", boxShadow:"0 2px 6px rgba(22,163,74,0.3)" };
