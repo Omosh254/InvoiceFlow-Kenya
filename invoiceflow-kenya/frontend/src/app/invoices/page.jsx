@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import InvoiceModal from "@/components/invoices/InvoiceModal";
+import ReceiptModal from "@/components/invoices/ReceiptModal";
 import { invoicesApi, remindersApi } from "@/lib/api";
 import { fmtKES, fmtDate, isOverdue } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -40,6 +41,8 @@ export default function InvoicesPage() {
   const [search,    setSearch]    = useState("");
   const [newModal,  setNewModal]  = useState(false);
   const [editInv,   setEditInv]   = useState(null);
+
+  const [receiptId, setReceiptId] = useState(null);
 
   // Fixed-position menu state
   const [menu, setMenu] = useState(null); // { invId, x, y }
@@ -259,6 +262,11 @@ export default function InvoicesPage() {
             </MenuItem>
           )}
           {activeInv.status === "paid" && (
+            <MenuItem onClick={() => { setReceiptId(activeInv.id); setMenu(null); }}>
+              🧾  View Receipt
+            </MenuItem>
+          )}
+          {activeInv.status === "paid" && (
             <MenuItem onClick={() => { markUnpaid(activeInv.id); setMenu(null); }}>
               ↩  Mark as Unpaid
             </MenuItem>
@@ -268,6 +276,7 @@ export default function InvoicesPage() {
 
       <InvoiceModal open={newModal}  onClose={() => setNewModal(false)} onCreated={load} />
       <InvoiceModal open={!!editInv} onClose={() => setEditInv(null)}   onCreated={() => { setEditInv(null); load(); }} invoice={editInv} />
+      {receiptId && <ReceiptModal invoiceId={receiptId} onClose={() => setReceiptId(null)} />}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </AppLayout>
   );

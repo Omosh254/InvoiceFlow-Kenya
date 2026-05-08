@@ -1,14 +1,16 @@
 "use client";
 import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
+import ReceiptModal from "@/components/invoices/ReceiptModal";
 import { invoicesApi } from "@/lib/api";
 import { fmtKES, fmtDate } from "@/lib/utils";
 import toast from "react-hot-toast";
 
 export default function PaymentsPage() {
-  const [payments, setPayments] = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [search,   setSearch]   = useState("");
+  const [payments,  setPayments]  = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [search,    setSearch]    = useState("");
+  const [receiptId, setReceiptId] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -76,7 +78,7 @@ export default function PaymentsPage() {
             <table style={{ width:"100%", borderCollapse:"collapse" }}>
               <thead>
                 <tr style={{ background:"#f9fafb", borderBottom:"1px solid #f0f4f8" }}>
-                  {["Invoice #","Client","Amount","Issued","Paid On","Notes"].map(h => (
+                  {["Invoice #","Client","Amount","Issued","Paid On","Receipt"].map(h => (
                     <th key={h} style={{ padding:"11px 20px", textAlign:"left", fontSize:11, fontWeight:700, color:"#6b7280", textTransform:"uppercase", letterSpacing:"0.07em", whiteSpace:"nowrap" }}>{h}</th>
                   ))}
                 </tr>
@@ -100,7 +102,12 @@ export default function PaymentsPage() {
                         <span style={{ color:"#374151", fontWeight:500 }}>{p.paidAt ? fmtDate(p.paidAt) : "—"}</span>
                       </div>
                     </td>
-                    <td style={{ ...td, color:"#6b7280", fontSize:13 }}>{p.notes || "—"}</td>
+                    <td style={td}>
+                      <button onClick={() => setReceiptId(p.id)}
+                        style={{ display:"flex", alignItems:"center", gap:6, background:"#f0fdf4", border:"1.5px solid #86efac", color:"#15803d", borderRadius:8, padding:"6px 13px", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+                        🧾 Receipt
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -112,6 +119,7 @@ export default function PaymentsPage() {
           </>
         )}
       </div>
+      {receiptId && <ReceiptModal invoiceId={receiptId} onClose={() => setReceiptId(null)} />}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </AppLayout>
   );
