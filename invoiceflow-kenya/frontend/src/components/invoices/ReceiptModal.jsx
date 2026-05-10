@@ -64,9 +64,10 @@ export default function ReceiptModal({ invoiceId, onClose }) {
   const receiptNo = inv ? `RCT-${inv.invoiceNumber?.replace(/^INV-?/i, "") || inv.id}` : "…";
   const paidDate  = inv?.paidAt ? fmtDate(inv.paidAt) : fmtDate(new Date().toISOString());
 
-  const subtotal  = inv?.items?.reduce((s, it) => s + parseFloat(it.amount || it.subtotal || (it.qty * it.unitPrice) || 0), 0) || parseFloat(inv?.subtotal || 0);
-  const vatAmt    = inv?.vatAmount != null ? parseFloat(inv.vatAmount) : (parseFloat(inv?.vat || inv?.vatRate || 0) * subtotal / 100);
-  const total     = parseFloat(inv?.total || 0);
+  const subtotal  = parseFloat(inv?.subtotal || 0);
+  const vatRate   = parseFloat(inv?.taxRate  || 0);
+  const vatAmt    = parseFloat(inv?.tax      || 0);
+  const total     = parseFloat(inv?.total    || 0);
 
   const waNumber  = waPhone(inv?.client?.phone);
   const waMsg     = inv ? encodeURIComponent(
@@ -239,13 +240,13 @@ export default function ReceiptModal({ invoiceId, onClose }) {
                 {/* Totals */}
                 <div style={{ padding:"20px 32px 28px", borderTop:"1px solid #f0f4f8", display:"flex", justifyContent:"flex-end" }}>
                   <div style={{ minWidth:280 }}>
-                    <TotalRow label="Subtotal (excl. VAT)" value={fmtKES(subtotal || (total - vatAmt))} />
+                    <TotalRow label="Subtotal (excl. VAT)" value={fmtKES(subtotal)} />
                     <TotalRow
                       label={
                         <span style={{ display:"flex", alignItems:"center", gap:6 }}>
                           VAT
                           <span style={{ background:"#eff6ff", color:"#1d4ed8", border:"1px solid #bfdbfe", borderRadius:5, padding:"1px 7px", fontSize:10, fontWeight:700 }}>
-                            {inv.vatRate != null ? `${inv.vatRate}%` : "16%"}
+                            {vatRate > 0 ? `${vatRate}%` : "0%"}
                           </span>
                         </span>
                       }
