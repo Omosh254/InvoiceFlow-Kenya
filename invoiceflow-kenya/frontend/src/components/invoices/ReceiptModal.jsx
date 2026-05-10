@@ -13,10 +13,22 @@ function waPhone(phone) {
   return c;
 }
 
+/* Format a Date as "8 May 2026 at 2:34 PM" */
+function fmtDateTime(d) {
+  return d.toLocaleString("en-KE", {
+    day: "numeric", month: "long", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true,
+  }).replace(",", " at");
+}
+
 export default function ReceiptModal({ invoiceId, onClose }) {
-  const [inv, setInv]   = useState(null);
-  const [busy, setBusy] = useState(true);
+  const [inv,         setInv]         = useState(null);
+  const [busy,        setBusy]        = useState(true);
+  const [generatedAt, setGeneratedAt] = useState(null);
   const printRef = useRef(null);
+
+  /* Capture generation time once on open */
+  useEffect(() => { setGeneratedAt(new Date()); }, [invoiceId]);
 
   /* Load full invoice (with line items) */
   useEffect(() => {
@@ -42,11 +54,12 @@ export default function ReceiptModal({ invoiceId, onClose }) {
   try { biz = JSON.parse(localStorage.getItem("business_profile") || "{}"); } catch {}
   let user = {};
   try { user = JSON.parse(localStorage.getItem("user") || "{}"); } catch {}
-  const bizName    = biz.businessName || user.businessName || user.name || "Your Business";
-  const bizEmail   = biz.email        || user.email        || "";
-  const bizPhone   = biz.phone        || "";
-  const bizAddress = biz.address      || "Nairobi, Kenya";
-  const kraPin     = biz.kraPin       || "";
+  const bizName      = biz.businessName || user.businessName || user.name || "Your Business";
+  const bizEmail     = biz.email        || user.email        || "";
+  const bizPhone     = biz.phone        || "";
+  const bizAddress   = biz.address      || "Nairobi, Kenya";
+  const kraPin       = biz.kraPin       || "";
+  const accountHolder = user.name || user.fullName || user.email || bizName;
 
   const receiptNo = inv ? `RCT-${inv.invoiceNumber?.replace(/^INV-?/i, "") || inv.id}` : "…";
   const paidDate  = inv?.paidAt ? fmtDate(inv.paidAt) : fmtDate(new Date().toISOString());
@@ -176,10 +189,13 @@ export default function ReceiptModal({ invoiceId, onClose }) {
                     </div>
                     <div style={{ padding:"24px 32px" }}>
                       <div style={{ fontSize:11, fontWeight:700, color:"#9ca3af", textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:10 }}>Invoice Details</div>
-                      <Row label="Invoice No." value={inv.invoiceNumber} highlight />
-                      <Row label="Invoice Date" value={fmtDate(inv.issuedAt)} />
-                      <Row label="Due Date"     value={fmtDate(inv.dueAt)} />
-                      <Row label="Payment Date" value={paidDate} highlight />
+                      <Row label="Invoice No."   value={inv.invoiceNumber} highlight />
+                      <Row label="Invoice Date"  value={fmtDate(inv.issuedAt)} />
+                      <Row label="Due Date"      value={fmtDate(inv.dueAt)} />
+                      <Row label="Payment Date"  value={paidDate} highlight />
+                      <div style={{ height:1, background:"#f0f4f8", margin:"8px 0" }} />
+                      <Row label="Received By"   value={accountHolder} highlight />
+                      <Row label="Generated On"  value={generatedAt ? fmtDateTime(generatedAt) : "—"} />
                     </div>
                   </div>
                 </div>
@@ -222,9 +238,20 @@ export default function ReceiptModal({ invoiceId, onClose }) {
 
                 {/* Totals */}
                 <div style={{ padding:"20px 32px 28px", borderTop:"1px solid #f0f4f8", display:"flex", justifyContent:"flex-end" }}>
-                  <div style={{ minWidth:260 }}>
-                    <TotalRow label="Subtotal"  value={fmtKES(subtotal || total)} />
-                    {vatAmt > 0 && <TotalRow label={`VAT (${inv.vatRate || "16"}%)`} value={fmtKES(vatAmt)} />}
+                  <div style={{ minWidth:280 }}>
+                    <TotalRow label="Subtotal (excl. VAT)" value={fmtKES(subtotal || (total - vatAmt))} />
+                    <TotalRow
+                      label={
+                        <span style={{ display:"flex", alignItems:"center", gap:6 }}>
+                          VAT
+                          <span style={{ background:"#eff6ff", color:"#1d4ed8", border:"1px solid #bfdbfe", borderRadius:5, padding:"1px 7px", fontSize:10, fontWeight:700 }}>
+                            {inv.vatRate != null ? `${inv.vatRate}%` : "16%"}
+                          </span>
+                        </span>
+                      }
+                      value={fmtKES(vatAmt)}
+                      muted={vatAmt === 0}
+                    />
                     <div style={{ height:1, background:"#e5eaf0", margin:"10px 0" }} />
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                       <span style={{ fontWeight:800, fontSize:15, color:"#0d1117" }}>Total Paid</span>
@@ -234,13 +261,15 @@ export default function ReceiptModal({ invoiceId, onClose }) {
                 </div>
 
                 {/* Footer */}
-                <div style={{ background:"#f9fafb", borderTop:"1px solid #f0f4f8", padding:"18px 32px", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10 }}>
-                  <div style={{ fontSize:12, color:"#9ca3af" }}>
-                    Thank you for your business! — {bizName}
+                <div style={{ background:"#f9fafb", borderTop:"1px solid #f0f4f8", padding:"16px 32px", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10 }}>
+                  <div>
+                    <div style={{ fontSize:12, color:"#9ca3af" }}>Thank you for your business! — {bizName}</div>
+                    <div style={{ fontSize:11, color:"#c3c8d0", marginTop:3 }}>
+                      Received by: <strong style={{ color:"#9ca3af" }}>{accountHolder}</strong>
+                      &ensp;·&ensp;Generated: {generatedAt ? fmtDateTime(generatedAt) : "—"}
+                    </div>
                   </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:6 }}>
-                    <span style={{ background:"#f0fdf4", border:"1.5px solid #86efac", color:"#16a34a", borderRadius:20, padding:"4px 14px", fontSize:12, fontWeight:800 }}>✓ PAYMENT RECEIVED</span>
-                  </div>
+                  <span style={{ background:"#f0fdf4", border:"1.5px solid #86efac", color:"#16a34a", borderRadius:20, padding:"4px 14px", fontSize:12, fontWeight:800, whiteSpace:"nowrap" }}>✓ PAYMENT RECEIVED</span>
                 </div>
               </div>
             </div>
@@ -268,11 +297,11 @@ function Row({ label, value, highlight }) {
   );
 }
 
-function TotalRow({ label, value }) {
+function TotalRow({ label, value, muted }) {
   return (
-    <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
       <span style={{ fontSize:13, color:"#6b7280" }}>{label}</span>
-      <span style={{ fontSize:13, fontWeight:600, color:"#374151" }}>{value}</span>
+      <span style={{ fontSize:13, fontWeight:600, color: muted ? "#9ca3af" : "#374151" }}>{value}</span>
     </div>
   );
 }
