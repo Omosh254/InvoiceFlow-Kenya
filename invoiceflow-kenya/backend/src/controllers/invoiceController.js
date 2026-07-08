@@ -74,7 +74,12 @@ const deleteInvoice = async (req, res) => {
 
 // PATCH /api/v1/invoices/:id/mark-paid  ← KEY MVP ACTION
 const markAsPaid = async (req, res) => {
-  const result = await invoiceModel.markPaid({ businessId: req.businessId, invoiceId: req.params.id });
+  const { paymentMethod, paymentNote } = req.body;
+  const result = await invoiceModel.markPaid({
+    businessId: req.businessId, invoiceId: req.params.id,
+    paymentMethod: paymentMethod || null,
+    paymentNote:   paymentNote   || null,
+  });
   if (!result) throw new AppError("Invoice not found or already paid", 404);
   await db.query(
     `INSERT INTO audit_logs (business_id,user_id,action,entity_type,entity_id,ip_address)

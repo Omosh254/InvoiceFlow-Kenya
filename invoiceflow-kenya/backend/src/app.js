@@ -19,6 +19,8 @@ const invoiceRoutes    = require("./routes/invoiceRoutes");
 const dashboardRoutes  = require("./routes/dashboardRoutes");
 const reminderRoutes   = require("./routes/reminderRoutes");
 const onboardingRoutes = require("./routes/onboardingRoutes");
+const publicRoutes     = require("./routes/publicRoutes");
+const recurringRoutes  = require("./routes/recurringRoutes");
 
 const app = express();
 
@@ -47,9 +49,11 @@ app.get("/health", (_req, res) =>
   res.json({ status: "ok", service: "InvoiceFlow Kenya API", version: "2.0.0" }));
 
 const V1 = "/api/v1";
+app.use(`${V1}/public`,     publicRoutes);
 app.use(`${V1}/auth`,       authRoutes);
 app.use(`${V1}/clients`,    clientRoutes);
 app.use(`${V1}/invoices`,   invoiceRoutes);
+app.use(`${V1}/recurring`,  recurringRoutes);
 app.use(`${V1}/dashboard`,  dashboardRoutes);
 app.use(`${V1}/reminders`,  reminderRoutes);
 app.use(`${V1}/onboarding`, onboardingRoutes);

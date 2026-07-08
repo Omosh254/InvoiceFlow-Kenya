@@ -52,7 +52,7 @@ export const invoicesApi = {
   create:     (data)      => api.post("/invoices", data),
   update:     (id, data)  => api.put(`/invoices/${id}`, data),
   delete:     (id)        => api.delete(`/invoices/${id}`),
-  markPaid:   (id)        => api.patch(`/invoices/${id}/mark-paid`),
+  markPaid:   (id, data)  => api.patch(`/invoices/${id}/mark-paid`, data || {}),
   markUnpaid: (id)        => api.patch(`/invoices/${id}/mark-unpaid`),
   send:       (id, data)  => api.post(`/invoices/${id}/send`, data),
 };
@@ -83,4 +83,12 @@ export const onboardingApi = {
   status:   ()      => api.get("/onboarding/status"),
   save:     (data)  => api.post("/onboarding/save", data),
   complete: (data)  => api.post("/onboarding/complete", data),
+};
+
+/* ── Recurring Schedules ──────────────────────────────────────────────────── */
+export const recurringApi = {
+  list:   ()          => api.get("/recurring"),
+  create: (data)      => api.post("/recurring", data),
+  update: (id, data)  => api.put(`/recurring/${id}`, data),
+  delete: (id)        => api.delete(`/recurring/${id}`),
 };

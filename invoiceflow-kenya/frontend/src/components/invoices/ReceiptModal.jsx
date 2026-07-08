@@ -194,6 +194,21 @@ export default function ReceiptModal({ invoiceId, onClose }) {
                       <Row label="Invoice Date"  value={fmtDate(inv.issuedAt)} />
                       <Row label="Due Date"      value={fmtDate(inv.dueAt)} />
                       <Row label="Payment Date"  value={paidDate} highlight />
+                      {inv.paymentMethod && (
+                        <>
+                          <div style={{ height:1, background:"#f0f4f8", margin:"8px 0" }} />
+                          <Row label="Payment Method" value={{
+                            mpesa:  "📱 M-Pesa",
+                            bank:   "🏦 Bank Transfer",
+                            cash:   "💵 Cash",
+                            cheque: "📝 Cheque",
+                            other:  "🔄 Other",
+                          }[inv.paymentMethod] || inv.paymentMethod} highlight />
+                          {inv.paymentNote && (
+                            <Row label="Reference" value={inv.paymentNote} />
+                          )}
+                        </>
+                      )}
                       <div style={{ height:1, background:"#f0f4f8", margin:"8px 0" }} />
                       <Row label="Received By"   value={accountHolder} highlight />
                       <Row label="Generated On"  value={generatedAt ? fmtDateTime(generatedAt) : "—"} />

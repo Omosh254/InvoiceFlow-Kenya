@@ -12,7 +12,7 @@ const toCents = (kes)   => Math.round(parseFloat(kes) * 100);
 const toDTO = (row) => ({
   id:            row.id,
   invoiceNumber: row.invoice_number,
-  status:        row.status,          // "paid" | "unpaid"
+  status:        row.status,
   issuedAt:      row.issued_at,
   dueAt:         row.due_at,
   sentAt:        row.sent_at,
@@ -23,6 +23,9 @@ const toDTO = (row) => ({
   currency:      row.currency,
   notes:         row.notes,
   paidAt:        row.paid_at,
+  paymentMethod: row.payment_method || null,
+  paymentNote:   row.payment_note   || null,
+  shareToken:    row.share_token    || null,
   client: row.client_id ? {
     id:    row.client_id,
     name:  row.client_name,
@@ -178,12 +181,14 @@ const update = async ({ businessId, invoiceId, data }) => {
 };
 
 // ── MARK AS PAID (manual) ─────────────────────────────────────────────────────
-const markPaid = async ({ businessId, invoiceId }) => {
+const markPaid = async ({ businessId, invoiceId, paymentMethod, paymentNote }) => {
   const { rows } = await db.query(
-    `UPDATE invoices SET status='paid', paid_at=NOW()
+    `UPDATE invoices SET status='paid', paid_at=NOW(),
+       payment_method=COALESCE($3, payment_method),
+       payment_note=COALESCE($4, payment_note)
      WHERE id=$1 AND business_id=$2 AND status='unpaid'
-     RETURNING id, invoice_number, status, paid_at`,
-    [invoiceId, businessId]
+     RETURNING id, invoice_number, status, paid_at, payment_method, payment_note`,
+    [invoiceId, businessId, paymentMethod || null, paymentNote || null]
   );
   return rows[0] || null;
 };

@@ -7,10 +7,12 @@
  */
 "use strict";
 
-const cron   = require("node-cron");
-const db     = require("../config/database");
-const logger = require("../config/logger");
-const reminderSvc = require("./reminderService");
+const cron         = require("node-cron");
+const db           = require("../config/database");
+const logger       = require("../config/logger");
+const reminderSvc  = require("./reminderService");
+const recurringModel = require("../models/recurringModel");
+const invoiceModel   = require("../models/invoiceModel");
 
 const TZ = "Africa/Nairobi";
 
@@ -87,10 +89,57 @@ const preDueReminderJob = async () => {
   } catch (e) { logger.error("CRON: pre-due job error:", e.message); }
 };
 
+const recurringInvoiceJob = async () => {
+  logger.info("CRON: running recurring-invoice job...");
+  try {
+    const due = await recurringModel.getDue();
+    logger.info(`CRON: ${due.length} recurring schedule(s) due`);
+
+    for (const sched of due) {
+      try {
+        /* Get business + creator info */
+        const { rows: [biz] } = await db.query(
+          `SELECT id, created_by FROM businesses WHERE id = $1`,
+          [sched.client.id]
+        );
+
+        /* Get the original creator of the schedule */
+        const { rows: [schedRow] } = await db.query(
+          `SELECT business_id, created_by FROM recurring_schedules WHERE id = $1`,
+          [sched.id]
+        );
+        if (!schedRow) continue;
+
+        const due_at = new Date();
+        due_at.setDate(due_at.getDate() + (sched.dueDays || 14));
+        const dueAt = due_at.toISOString().slice(0, 10);
+
+        await invoiceModel.create({
+          businessId: schedRow.business_id,
+          clientId:   sched.client.id,
+          userId:     schedRow.created_by,
+          data: {
+            items:   sched.items,
+            taxRate: sched.taxRate,
+            dueAt,
+            notes:   sched.notes || `Recurring invoice — ${sched.label}`,
+          },
+        });
+
+        await recurringModel.advanceNextDue(sched.id, sched.frequency);
+        logger.info(`CRON: created invoice from recurring schedule ${sched.id} (${sched.label})`);
+      } catch (e) {
+        logger.warn(`CRON: failed recurring schedule ${sched.id}: ${e.message}`);
+      }
+    }
+  } catch (e) { logger.error("CRON: recurring job error:", e.message); }
+};
+
 const startCronJobs = () => {
+  cron.schedule("0 7 * * *",  recurringInvoiceJob, { timezone: TZ });
   cron.schedule("0 8 * * *",  () => logger.info("CRON: ☀️  Daily overdue check"), { timezone: TZ });
-  cron.schedule("0 9 * * *",  overdueReminderJob, { timezone: TZ });
-  cron.schedule("30 9 * * *", preDueReminderJob,  { timezone: TZ });
+  cron.schedule("0 9 * * *",  overdueReminderJob,  { timezone: TZ });
+  cron.schedule("30 9 * * *", preDueReminderJob,   { timezone: TZ });
   cron.schedule("0 * * * *",  () => logger.info("CRON: ❤️  Heartbeat"), { timezone: TZ });
   logger.info("CRON: jobs scheduled (Africa/Nairobi)");
 };
