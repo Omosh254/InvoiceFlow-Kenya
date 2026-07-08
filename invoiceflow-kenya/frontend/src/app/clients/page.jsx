@@ -1,21 +1,25 @@
 "use client";
 import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
+import ClientHistoryPanel from "@/components/clients/ClientHistoryPanel";
 import { clientsApi } from "@/lib/api";
 import { fmtKES, fmtDate, initials } from "@/lib/utils";
 import toast from "react-hot-toast";
 
 const EMPTY_FORM = { name:"", email:"", phone:"", city:"", kraPin:"", contactPerson:"", notes:"" };
+const COLORS = ["#16a34a","#0284c7","#7c3aed","#db2777","#d97706","#059669"];
+const clientColor = (name) => COLORS[name.charCodeAt(0) % COLORS.length];
 
 export default function ClientsPage() {
-  const [clients,  setClients]  = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [search,   setSearch]   = useState("");
-  const [modal,    setModal]    = useState(false);
-  const [editClient, setEditClient] = useState(null);
-  const [form,     setForm]     = useState(EMPTY_FORM);
-  const [saving,   setSaving]   = useState(false);
-  const [viewMode, setViewMode] = useState("table");
+  const [clients,      setClients]     = useState([]);
+  const [loading,      setLoading]     = useState(true);
+  const [search,       setSearch]      = useState("");
+  const [modal,        setModal]       = useState(false);
+  const [editClient,   setEditClient]  = useState(null);
+  const [form,         setForm]        = useState(EMPTY_FORM);
+  const [saving,       setSaving]      = useState(false);
+  const [viewMode,     setViewMode]    = useState("table");
+  const [historyClient,setHistoryClient] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -29,9 +33,9 @@ export default function ClientsPage() {
   useEffect(() => { load(); }, [search]);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-
   const openAdd  = ()  => { setForm(EMPTY_FORM); setEditClient(null); setModal(true); };
-  const openEdit = (c) => {
+  const openEdit = (c, e) => {
+    e?.stopPropagation();
     setForm({ name:c.name||"", email:c.email||"", phone:c.phone||"", city:c.city||"", kraPin:c.kraPin||"", contactPerson:c.contactPerson||"", notes:"" });
     setEditClient(c);
     setModal(true);
@@ -54,9 +58,6 @@ export default function ClientsPage() {
     finally { setSaving(false); }
   };
 
-  const COLORS = ["#16a34a","#0284c7","#7c3aed","#db2777","#d97706","#059669"];
-  const clientColor = (name) => COLORS[name.charCodeAt(0) % COLORS.length];
-
   return (
     <AppLayout title="Clients" unpaidCount={0}
       actions={
@@ -77,8 +78,7 @@ export default function ClientsPage() {
         <div style={{ position:"relative", maxWidth:360 }}>
           <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"#9ca3af" }}>🔍</span>
           <input placeholder="Search by name, email, phone..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ width:"100%", background:"#fff", border:"1px solid #e5eaf0", borderRadius:10, padding:"9px 12px 9px 36px", fontSize:13, outline:"none" }}
-          />
+            style={{ width:"100%", background:"#fff", border:"1px solid #e5eaf0", borderRadius:10, padding:"9px 12px 9px 36px", fontSize:13, outline:"none" }} />
         </div>
       </div>
 
@@ -105,8 +105,10 @@ export default function ClientsPage() {
             </thead>
             <tbody>
               {clients.map(c => (
-                <tr key={c.id} style={{ borderBottom:"1px solid #f7f8fb" }}
-                  onMouseEnter={e => e.currentTarget.style.background="#fafbfc"}
+                <tr key={c.id}
+                  onClick={() => setHistoryClient(c)}
+                  style={{ borderBottom:"1px solid #f7f8fb", cursor:"pointer" }}
+                  onMouseEnter={e => e.currentTarget.style.background="#f0fdf4"}
                   onMouseLeave={e => e.currentTarget.style.background=""}
                 >
                   <td style={td}>
@@ -134,22 +136,32 @@ export default function ClientsPage() {
                     </span>
                   </td>
                   <td style={td}>
-                    <button onClick={() => openEdit(c)} style={{ background:"#f9fafb", border:"1px solid #e5e7eb", color:"#374151", borderRadius:7, padding:"5px 12px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-                      Edit
-                    </button>
+                    <div style={{ display:"flex", gap:6 }}>
+                      <button onClick={(e) => { e.stopPropagation(); setHistoryClient(c); }}
+                        style={{ background:"#f0fdf4", border:"1px solid #86efac", color:"#16a34a", borderRadius:7, padding:"5px 11px", fontSize:12, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+                        📋 History
+                      </button>
+                      <button onClick={(e) => openEdit(c, e)}
+                        style={{ background:"#f9fafb", border:"1px solid #e5e7eb", color:"#374151", borderRadius:7, padding:"5px 12px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                        Edit
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div style={{ padding:"10px 20px", borderTop:"1px solid #f0f4f8", fontSize:12, color:"#9ca3af" }}>
-            {clients.length} client{clients.length !== 1 ? "s" : ""}
+            {clients.length} client{clients.length !== 1 ? "s" : ""} — click any row to view invoice history
           </div>
         </div>
       ) : (
+        /* Grid view */
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(270px,1fr))", gap:16 }}>
           {clients.map(c => (
-            <div key={c.id} style={{ background:"#fff", borderRadius:16, border:"1px solid #e5eaf0", padding:22, transition:"all 0.2s", cursor:"pointer", boxShadow:"0 1px 3px rgba(0,0,0,0.04)" }}
+            <div key={c.id}
+              onClick={() => setHistoryClient(c)}
+              style={{ background:"#fff", borderRadius:16, border:"1px solid #e5eaf0", padding:22, transition:"all 0.2s", cursor:"pointer", boxShadow:"0 1px 3px rgba(0,0,0,0.04)" }}
               onMouseEnter={e => { e.currentTarget.style.boxShadow="0 6px 16px rgba(0,0,0,0.08)"; e.currentTarget.style.borderColor="#86efac"; }}
               onMouseLeave={e => { e.currentTarget.style.boxShadow="0 1px 3px rgba(0,0,0,0.04)"; e.currentTarget.style.borderColor="#e5eaf0"; }}
             >
@@ -165,30 +177,37 @@ export default function ClientsPage() {
               {c.email && <div style={{ fontSize:12, color:"#6b7280", marginBottom:4 }}>📧 {c.email}</div>}
               {c.phone && <div style={{ fontSize:12, color:"#6b7280", marginBottom:12 }}>📱 {c.phone}</div>}
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, paddingTop:14, borderTop:"1px solid #f0f4f8" }}>
-                <div style={{ textAlign:"center" }}>
-                  <div style={{ fontWeight:800, fontSize:18, color:"#111827" }}>{c.invoiceCount||0}</div>
-                  <div style={{ fontSize:10, color:"#9ca3af", textTransform:"uppercase", letterSpacing:"0.06em" }}>Invoices</div>
-                </div>
-                <div style={{ textAlign:"center" }}>
-                  <div style={{ fontWeight:700, fontSize:12, color:"#111827" }}>{fmtKES(c.totalBilledKES||0)}</div>
-                  <div style={{ fontSize:10, color:"#9ca3af", textTransform:"uppercase", letterSpacing:"0.06em" }}>Billed</div>
-                </div>
-                <div style={{ textAlign:"center" }}>
-                  <div style={{ fontWeight:700, fontSize:12, color: parseFloat(c.outstandingKES||0)>0?"#d97706":"#16a34a" }}>{fmtKES(c.outstandingKES||0)}</div>
-                  <div style={{ fontSize:10, color:"#9ca3af", textTransform:"uppercase", letterSpacing:"0.06em" }}>Owed</div>
-                </div>
+                <Stat label="Invoices"  value={c.invoiceCount||0} />
+                <Stat label="Billed"    value={fmtKES(c.totalBilledKES||0)} />
+                <Stat label="Owed"      value={fmtKES(c.outstandingKES||0)} highlight={parseFloat(c.outstandingKES||0)>0} />
               </div>
-              <button onClick={() => openEdit(c)} style={{ marginTop:14, width:"100%", background:"#f9fafb", border:"1px solid #e5e7eb", color:"#374151", borderRadius:8, padding:"7px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-                Edit Client
-              </button>
+              <div style={{ display:"flex", gap:8, marginTop:14 }}>
+                <button onClick={(e) => { e.stopPropagation(); setHistoryClient(c); }}
+                  style={{ flex:1, background:"#f0fdf4", border:"1px solid #86efac", color:"#16a34a", borderRadius:8, padding:"7px", fontSize:12, fontWeight:700, cursor:"pointer" }}>
+                  📋 View History
+                </button>
+                <button onClick={(e) => openEdit(c, e)}
+                  style={{ flex:1, background:"#f9fafb", border:"1px solid #e5e7eb", color:"#374151", borderRadius:8, padding:"7px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                  Edit
+                </button>
+              </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Modal */}
+      {/* Client Invoice History Panel */}
+      {historyClient && (
+        <ClientHistoryPanel
+          client={historyClient}
+          onClose={() => setHistoryClient(null)}
+          onRefresh={load}
+        />
+      )}
+
+      {/* Add / Edit modal */}
       {modal && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000, padding:20 }} onClick={() => setModal(false)}>
+        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:2000, padding:20 }} onClick={() => setModal(false)}>
           <div style={{ background:"#fff", borderRadius:20, width:"100%", maxWidth:520, maxHeight:"90vh", overflow:"auto", boxShadow:"0 24px 64px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"20px 24px", borderBottom:"1px solid #f0f4f8" }}>
               <div>
@@ -226,8 +245,18 @@ export default function ClientsPage() {
           </div>
         </div>
       )}
+
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </AppLayout>
+  );
+}
+
+function Stat({ label, value, highlight }) {
+  return (
+    <div style={{ textAlign:"center" }}>
+      <div style={{ fontWeight:700, fontSize:12, color: highlight ? "#d97706" : "#111827" }}>{value}</div>
+      <div style={{ fontSize:10, color:"#9ca3af", textTransform:"uppercase", letterSpacing:"0.06em" }}>{label}</div>
+    </div>
   );
 }
 
