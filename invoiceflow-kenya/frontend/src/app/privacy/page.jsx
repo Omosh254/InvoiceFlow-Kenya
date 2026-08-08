@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         borderBottom: "1px solid rgba(0,0,0,0.07)",
       }}>
         <Link href="/landing" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-          <div style={{ width: 36, height: 36, background: "#0d6e3f", borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>🧾</div>
+          <img src="/logo-option-1.png" alt="InvoiceFlow logo" style={{ width: 36, height: 36, objectFit: "contain" }} />
           <span style={{ fontFamily: "Playfair Display, serif", fontSize: 20, fontWeight: 700, color: "#0d1117" }}>
             Invoice<span style={{ color: "#0d6e3f" }}>Flow</span>
           </span>
