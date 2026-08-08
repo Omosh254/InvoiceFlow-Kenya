@@ -150,18 +150,18 @@ const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
           subject: `Payment Reminder: ${invoice.invoiceNumber} — KES ${outstanding} Due`,
           html: emailHtml,
           invoiceId: invoice.id,
-          businessId: invoice.client.id,
+          businessId: invoice.businessId,
         })
       : Promise.reject(new Error("No client email on record"));
 
   const sendWhatsApp_ = () =>
     invoice.client.mpesaPhone
-      ? sendWhatsApp({ phone: invoice.client.mpesaPhone, message: defaultMessage, invoiceId: invoice.id, businessId: null })
+      ? sendWhatsApp({ phone: invoice.client.mpesaPhone, message: defaultMessage, invoiceId: invoice.id, businessId: invoice.businessId })
       : Promise.reject(new Error("No client M-Pesa phone on record"));
 
   const sendSMS_ = () =>
     invoice.client.phone || invoice.client.mpesaPhone
-      ? sendSMS({ phone: invoice.client.phone || invoice.client.mpesaPhone, message: defaultMessage, invoiceId: invoice.id, businessId: null })
+      ? sendSMS({ phone: invoice.client.phone || invoice.client.mpesaPhone, message: defaultMessage, invoiceId: invoice.id, businessId: invoice.businessId })
       : Promise.reject(new Error("No client phone on record"));
 
   try {

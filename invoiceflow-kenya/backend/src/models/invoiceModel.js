@@ -36,6 +36,7 @@ const toDTO = (row) => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   items:     row.items || [],
+  businessId: row.business_id,
   business: {
     name:           row.business_name,
     phone:          row.business_phone,

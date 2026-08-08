@@ -20,7 +20,7 @@ const overdueReminderJob = async () => {
   logger.info("CRON: running overdue-reminder job...");
   try {
     const { rows } = await db.query(`
-      SELECT i.id, i.invoice_number, i.due_at, i.total_cents,
+      SELECT i.id, i.business_id, i.invoice_number, i.due_at, i.total_cents,
              c.name AS client_name, c.email, c.phone, c.mpesa_phone
       FROM invoices i JOIN clients c ON c.id=i.client_id
       WHERE i.status='unpaid' AND i.due_at < CURRENT_DATE
@@ -39,7 +39,7 @@ const overdueReminderJob = async () => {
       try {
         await reminderSvc.sendInvoiceReminder({
           invoice: {
-            id: inv.id, invoiceNumber: inv.invoice_number,
+            id: inv.id, businessId: inv.business_id, invoiceNumber: inv.invoice_number,
             status: "unpaid", total: (inv.total_cents/100).toFixed(2),
             paid: "0.00", dueAt: inv.due_at,
             client: { name: inv.client_name, email: inv.email,
@@ -57,7 +57,7 @@ const overdueReminderJob = async () => {
 const preDueReminderJob = async () => {
   try {
     const { rows } = await db.query(`
-      SELECT i.id, i.invoice_number, i.due_at, i.total_cents,
+      SELECT i.id, i.business_id, i.invoice_number, i.due_at, i.total_cents,
              c.name AS client_name, c.email
       FROM invoices i JOIN clients c ON c.id=i.client_id
       WHERE i.status='unpaid' AND i.due_at = CURRENT_DATE + INTERVAL '3 days'
@@ -73,7 +73,7 @@ const preDueReminderJob = async () => {
       try {
         await reminderSvc.sendInvoiceReminder({
           invoice: {
-            id: inv.id, invoiceNumber: inv.invoice_number,
+            id: inv.id, businessId: inv.business_id, invoiceNumber: inv.invoice_number,
             status: "unpaid", total: (inv.total_cents/100).toFixed(2),
             paid: "0.00", dueAt: inv.due_at,
             client: { name: inv.client_name, email: inv.email },
