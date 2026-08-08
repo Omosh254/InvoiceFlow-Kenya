@@ -46,4 +46,6 @@ build = ["bash", "-c", "cd invoiceflow-kenya/backend && npm install && node migr
 [userenv]
 
 [userenv.shared]
-EMAIL_FROM = "InvoiceFlow Kenya <onboarding@resend.dev>"
+EMAIL_FROM = "InvoiceFlow Kenya <vickyomondi7@gmail.com>"
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = "587"
