@@ -115,7 +115,7 @@ export default function ReceiptModal({ invoiceId, onClose }) {
         {/* Top toolbar */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"14px 22px", background:"#fff", borderBottom:"1px solid #e5eaf0", flexShrink:0 }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <div style={{ width:32, height:32, background:"#f0fdf4", borderRadius:8, display:"flex", alignItems:"center", justifyContent:"center", fontSize:16 }}>🧾</div>
+            <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width:32, height:32, borderRadius:8, objectFit:"cover" }} />
             <div>
               <div style={{ fontFamily:"Playfair Display,serif", fontWeight:800, fontSize:15, color:"#0d1117" }}>{receiptNo}</div>
               <div style={{ fontSize:11, color:"#9ca3af" }}>Payment Receipt</div>

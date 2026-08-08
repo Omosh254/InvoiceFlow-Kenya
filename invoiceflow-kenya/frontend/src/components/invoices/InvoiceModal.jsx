@@ -297,7 +297,7 @@ export default function InvoiceModal({ open, onClose, onCreated, invoice = null 
             {/* Invoice preview card */}
             <div style={{ background: "#f9fafb", border: "1px solid #e5eaf0", borderRadius: 12, padding: 18, fontSize: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, paddingBottom: 14, borderBottom: "1px solid #e5eaf0" }}>
-                <div style={{ width: 28, height: 28, background: "linear-gradient(135deg,#16a34a,#22c55e)", borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>🧾</div>
+                <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width: 28, height: 28, borderRadius: 7, objectFit: "cover" }} />
                 <div>
                   <div style={{ fontFamily: "Playfair Display,serif", fontWeight: 800, fontSize: 13, color: "#0d1117" }}>InvoiceFlow</div>
                   <div style={{ fontSize: 10, color: "#9ca3af" }}>Kenya</div>

@@ -35,7 +35,7 @@ export default function AppLayout({ children, title, actions, unpaidCount = 0 })
         {/* Brand */}
         <div style={{ padding:"0 12px", height:60, display:"flex", alignItems:"center", borderBottom:"1px solid rgba(255,255,255,0.07)", flexShrink:0 }}>
           <Link href="/dashboard" style={{ display:"flex", alignItems:"center", gap:10, textDecoration:"none", minWidth:0 }}>
-            <div style={{ width:36, height:36, background:"linear-gradient(135deg,#16a34a,#22c55e)", borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, flexShrink:0 }}>🧾</div>
+            <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width:36, height:36, borderRadius:10, objectFit:"cover", flexShrink:0 }} />
             {!collapsed && (
               <span style={{ fontFamily:"Playfair Display,serif", fontSize:16, fontWeight:800, color:"#fff", whiteSpace:"nowrap" }}>
                 Invoice<span style={{ color:"#4ade80" }}>Flow</span>

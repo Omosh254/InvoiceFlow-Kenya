@@ -44,7 +44,7 @@ export default function DashboardPage() {
       >
         <div style={{ display:"flex", alignItems:"center", justifyContent:"center", minHeight:400 }}>
           <div style={{ textAlign:"center", maxWidth:520 }}>
-            <div style={{ width:80, height:80, background:"linear-gradient(135deg,#16a34a,#22c55e)", borderRadius:24, display:"flex", alignItems:"center", justifyContent:"center", fontSize:40, margin:"0 auto 24px" }}>🧾</div>
+            <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width:80, height:80, borderRadius:24, objectFit:"cover", margin:"0 auto 24px", display:"block" }} />
             <h2 style={{ fontFamily:"Playfair Display,serif", fontSize:30, fontWeight:900, marginBottom:10, color:"#0d1117" }}>Welcome, {user?.name?.split(" ")[0]}!</h2>
             <p style={{ fontSize:15, color:"#4a5568", marginBottom:32, lineHeight:1.7 }}>
               Your dashboard will track revenue and payments once you create your first invoice. It only takes 60 seconds.
