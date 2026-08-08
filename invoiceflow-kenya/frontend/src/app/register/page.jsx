@@ -34,7 +34,7 @@ export default function RegisterPage() {
     <div style={wrapStyle}>
       <div style={cardStyle}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 32 }}>
-          <div style={{ width: 38, height: 38, background: "#0d6e3f", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>🧾</div>
+          <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width: 38, height: 38, borderRadius: 10, objectFit: "cover" }} />
           <span style={{ fontFamily: "Playfair Display,serif", fontSize: 20, fontWeight: 900, color: "#0d1117" }}>InvoiceFlow Kenya</span>
         </div>
 

@@ -69,7 +69,7 @@ export default function PublicInvoicePage({ params }) {
       {/* Toolbar */}
       <div style={{ maxWidth:760, margin:"0 auto 20px", display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:10 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <div style={{ width:36, height:36, background:"linear-gradient(135deg,#16a34a,#22c55e)", borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>🧾</div>
+          <img src="/logo-option-1.png" alt="InvoiceFlow Kenya" style={{ width:36, height:36, borderRadius:10, objectFit:"cover" }} />
           <div>
             <div style={{ fontFamily:"Playfair Display,serif", fontWeight:800, fontSize:16, color:"#0d1117" }}>InvoiceFlow Kenya</div>
             <div style={{ fontSize:11, color:"#9ca3af" }}>Secure invoice link</div>
