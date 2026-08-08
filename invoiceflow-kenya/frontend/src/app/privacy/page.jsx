@@ -90,7 +90,7 @@ export default function PrivacyPage() {
             <Link key={l} href={href} style={{ fontSize: 13, color: l === "Privacy" ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.4)", textDecoration: "none", fontWeight: l === "Privacy" ? 600 : 400 }}>{l}</Link>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>© 2024 InvoiceFlow Kenya. Built in Nairobi 🇰🇪</div>
+        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>© 2026 InvoiceFlow Kenya. Built in Nairobi 🇰🇪</div>
       </footer>
     </div>
   );

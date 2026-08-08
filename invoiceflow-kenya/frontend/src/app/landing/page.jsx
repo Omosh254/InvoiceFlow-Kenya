@@ -208,7 +208,7 @@ export default function LandingPage() {
         <div style={{ display: "flex", gap: 24 }}>
           {[["Privacy","/privacy"],["Terms","/terms"],["Support","/support"]].map(([l,href]) => <Link key={l} href={href} style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", textDecoration: "none" }}>{l}</Link>)}
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>© 2024 InvoiceFlow Kenya. Built in Nairobi 🇰🇪</div>
+        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>© 2026 InvoiceFlow Kenya. Built in Nairobi 🇰🇪</div>
       </footer>
     </div>
   );
