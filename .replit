@@ -42,3 +42,8 @@ outputType = "webview"
 deploymentTarget = "autoscale"
 run = ["bash", "start.sh"]
 build = ["bash", "-c", "cd invoiceflow-kenya/backend && npm install && node migrations/run.js && cd ../frontend && npm install && npm run build"]
+
+[userenv]
+
+[userenv.shared]
+EMAIL_FROM = "InvoiceFlow Kenya <onboarding@resend.dev>"
