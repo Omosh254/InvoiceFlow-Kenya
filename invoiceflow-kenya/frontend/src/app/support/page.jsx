@@ -217,7 +217,10 @@ export default function SupportPage() {
 
       {/* FOOTER */}
       <footer style={{ background: "#0d1117", padding: "32px 6%", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
-        <div style={{ fontFamily: "Playfair Display,serif", color: "#fff", fontSize: 16, fontWeight: 700 }}>🧾 InvoiceFlow Kenya</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <img src="/logo-option-1.png" alt="InvoiceFlow logo" style={{ width: 28, height: 28, objectFit: "contain" }} />
+          <span style={{ fontFamily: "Playfair Display,serif", color: "#fff", fontSize: 16, fontWeight: 700 }}>InvoiceFlow Kenya</span>
+        </div>
         <div style={{ display: "flex", gap: 24 }}>
           {[["Privacy", "/privacy"], ["Terms", "/terms"], ["Support", "/support"]].map(([l, href]) => (
             <Link key={l} href={href} style={{ fontSize: 13, color: l === "Support" ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.4)", textDecoration: "none", fontWeight: l === "Support" ? 600 : 400 }}>{l}</Link>
