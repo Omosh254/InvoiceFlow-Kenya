@@ -203,7 +203,7 @@ export default function LandingPage() {
       <footer style={{ background: "#0d1117", padding: "32px 6%", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
         <div style={{ fontFamily: "Playfair Display,serif", color: "#fff", fontSize: 16, fontWeight: 700 }}>🧾 InvoiceFlow Kenya</div>
         <div style={{ display: "flex", gap: 24 }}>
-          {["Privacy","Terms","Support"].map(l => <a key={l} href="#" style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", textDecoration: "none" }}>{l}</a>)}
+          {[["Privacy","/privacy"],["Terms","/terms"],["Support","/support"]].map(([l,href]) => <Link key={l} href={href} style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", textDecoration: "none" }}>{l}</Link>)}
         </div>
         <div style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>© 2024 InvoiceFlow Kenya. Built in Nairobi 🇰🇪</div>
       </footer>
