@@ -7,9 +7,12 @@
 
 "use strict";
 
+const path      = require("path");
 const nodemailer = require("nodemailer");
 const db = require("../config/database");
 const logger = require("../config/logger");
+
+const LOGO_PATH = path.resolve(__dirname, "../../../../frontend/public/logo-option-1.png");
 
 // ─── EMAIL TRANSPORT ──────────────────────────────────────────────────────────
 const getEmailTransport = () =>
@@ -33,6 +36,13 @@ const sendEmail = async ({ to, subject, html, invoiceId, businessId }) => {
       to,
       subject,
       html,
+      attachments: [
+        {
+          filename: "logo.png",
+          path: LOGO_PATH,
+          cid: "invoiceflow-logo",
+        },
+      ],
     });
 
     await logReminder({ invoiceId, businessId, channel: "email", status: "sent", message: subject });
@@ -169,7 +179,7 @@ const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
   const pd      = invoice.business?.paymentDetails || {};
   const bizName = invoice.business?.name || "InvoiceFlow Kenya";
   const bizPhone = invoice.business?.phone || "";
-  const logoUrl = `${process.env.FRONTEND_URL || "http://localhost:5000"}/logo-option-1.png`;
+  const logoUrl = "cid:invoiceflow-logo";
 
   const isOverdue = new Date(invoice.dueAt) < new Date();
 
