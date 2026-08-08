@@ -215,20 +215,20 @@ const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
 
         <!-- HEADER -->
         <tr>
-          <td style="background:linear-gradient(135deg,#0d6e3f,#16a34a);padding:28px 36px;">
+          <td style="background:#ffffff;border-bottom:3px solid #16a34a;padding:28px 36px;">
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td>
-                  <img src="${logoUrl}" width="36" height="36" alt="InvoiceFlow" style="display:inline-block;vertical-align:middle;margin-right:10px;border-radius:6px;">
-                  <span style="font-size:18px;font-weight:800;color:#ffffff;vertical-align:middle;">${bizName}</span>
+                  <img src="${logoUrl}" width="40" height="40" alt="InvoiceFlow" style="display:inline-block;vertical-align:middle;margin-right:10px;border-radius:8px;">
+                  <span style="font-size:18px;font-weight:800;color:#0d6e3f;vertical-align:middle;">${bizName}</span>
                 </td>
               </tr>
               <tr>
                 <td style="padding-top:16px;">
-                  <div style="font-size:22px;font-weight:800;color:#ffffff;">
+                  <div style="font-size:22px;font-weight:800;color:${isOverdue ? "#dc2626" : "#0d6e3f"};">
                     ${isOverdue ? "⚠️ Payment Overdue" : "📋 Payment Reminder"}
                   </div>
-                  <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-top:4px;">
+                  <div style="font-size:13px;color:#6b7280;margin-top:4px;">
                     Invoice ${invoice.invoiceNumber}
                   </div>
                 </td>
