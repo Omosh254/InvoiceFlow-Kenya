@@ -12,7 +12,7 @@ const nodemailer = require("nodemailer");
 const db = require("../config/database");
 const logger = require("../config/logger");
 
-const LOGO_PATH = path.resolve(__dirname, "../../../../frontend/public/logo-option-1.png");
+const LOGO_PATH = path.resolve(__dirname, "../../../frontend/public/logo-option-1.png");
 
 // ─── EMAIL TRANSPORT ──────────────────────────────────────────────────────────
 const getEmailTransport = () =>
