@@ -104,7 +104,7 @@ export default function SupportPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginTop: -32, marginBottom: 64 }}>
           {[
             { icon: "📧", title: "Email Support", desc: "support@invoiceflow.co.ke", sub: "Response within 24 hours", href: "mailto:support@invoiceflow.co.ke" },
-            { icon: "💬", title: "WhatsApp", desc: "+254 700 000 000", sub: "Mon–Fri, 8am–6pm EAT", href: "https://wa.me/254700000000" },
+            { icon: "💬", title: "WhatsApp", desc: "+254 714 292 147", sub: "Mon–Fri, 8am–6pm EAT", href: "https://wa.me/254714292147" },
             { icon: "📖", title: "Documentation", desc: "Read the full guide", sub: "Detailed how-to articles", href: "#faq" },
           ].map(card => (
             <a key={card.title} href={card.href} style={{ background: "#fff", border: "1px solid #e1e8f0", borderRadius: 14, padding: "24px 22px", textDecoration: "none", display: "block", transition: "all 0.2s", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}
