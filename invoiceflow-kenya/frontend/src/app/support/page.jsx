@@ -103,11 +103,11 @@ export default function SupportPage() {
         {/* CONTACT CARDS */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 16, marginTop: -32, marginBottom: 64 }}>
           {[
-            { icon: "📧", title: "Email Support", desc: "support@invoiceflow.co.ke", sub: "Response within 24 hours", href: "mailto:support@invoiceflow.co.ke" },
-            { icon: "💬", title: "WhatsApp", desc: "+254 714 292 147", sub: "Mon–Fri, 8am–6pm EAT", href: "https://wa.me/254714292147" },
-            { icon: "📖", title: "Documentation", desc: "Read the full guide", sub: "Detailed how-to articles", href: "#faq" },
+            { icon: "📧", title: "Email Support", desc: "support@invoiceflow.co.ke", sub: "Response within 24 hours", href: "mailto:support@invoiceflow.co.ke", external: false },
+            { icon: "💬", title: "WhatsApp", desc: "+254 714 292 147", sub: "Mon–Fri, 8am–6pm EAT", href: "https://wa.me/254714292147", external: true },
+            { icon: "📖", title: "Documentation", desc: "Read the full guide", sub: "Detailed how-to articles", href: "#faq", external: false },
           ].map(card => (
-            <a key={card.title} href={card.href} style={{ background: "#fff", border: "1px solid #e1e8f0", borderRadius: 14, padding: "24px 22px", textDecoration: "none", display: "block", transition: "all 0.2s", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}
+            <a key={card.title} href={card.href} target={card.external ? "_blank" : undefined} rel={card.external ? "noopener noreferrer" : undefined} style={{ background: "#fff", border: "1px solid #e1e8f0", borderRadius: 14, padding: "24px 22px", textDecoration: "none", display: "block", transition: "all 0.2s", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}
               onMouseEnter={e => { e.currentTarget.style.borderColor = "#0d6e3f"; e.currentTarget.style.transform = "translateY(-2px)"; }}
               onMouseLeave={e => { e.currentTarget.style.borderColor = "#e1e8f0"; e.currentTarget.style.transform = "none"; }}
             >
