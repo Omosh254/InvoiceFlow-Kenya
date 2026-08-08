@@ -12,7 +12,7 @@ const nodemailer = require("nodemailer");
 const db = require("../config/database");
 const logger = require("../config/logger");
 
-const LOGO_PATH = path.resolve(__dirname, "../../../frontend/public/logo-option-1.png");
+const LOGO_PATH = path.resolve(__dirname, "../assets/logo-email.png");
 
 // ─── EMAIL TRANSPORT ──────────────────────────────────────────────────────────
 const getEmailTransport = () =>
@@ -41,6 +41,8 @@ const sendEmail = async ({ to, subject, html, invoiceId, businessId }) => {
           filename: "logo.png",
           path: LOGO_PATH,
           cid: "invoiceflow-logo",
+          contentType: "image/png",
+          contentDisposition: "inline",
         },
       ],
     });
