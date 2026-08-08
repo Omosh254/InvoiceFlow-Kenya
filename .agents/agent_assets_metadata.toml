@@ -1,0 +1,23 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "WvmkFqHWEHEZHFL4nd5GQ"
+uri = "file://invoiceflow-kenya/frontend/public/logo-option-1.png"
+type = "image"
+title = "Option 1 — Receipt + Arrow"
+description = "Clean geometric receipt with an upward arrow. Bold, modern, fintech feel."
+
+[[outputs]]
+id = "-eEy-Rg-ZqEWEFdcV-Wcu"
+uri = "file://invoiceflow-kenya/frontend/public/logo-option-2.png"
+type = "image"
+title = "Option 2 — IF Monogram / Coin"
+description = "Stylized I+F letters merged into a coin/currency icon with a golden accent."
+
+[[outputs]]
+id = "rHWfQ7TYre7RWiSf2pXdJ"
+uri = "file://invoiceflow-kenya/frontend/public/logo-option-3.png"
+type = "image"
+title = "Option 3 — Shield + Invoice"
+description = "Shield containing a document with a checkmark. Trustworthy, professional."
