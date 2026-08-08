@@ -35,7 +35,14 @@ const toDTO = (row) => ({
   createdBy: row.created_by_name,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
-  items: row.items || [],
+  items:     row.items || [],
+  business: {
+    name:           row.business_name,
+    phone:          row.business_phone,
+    address:        row.business_address,
+    kraPin:         row.business_kra_pin,
+    paymentDetails: row.business_payment_details || {},
+  },
 });
 
 // ── CREATE ────────────────────────────────────────────────────────────────────
@@ -92,10 +99,14 @@ const findById = async ({ businessId, invoiceId }, existingClient = null) => {
 
   const { rows } = await exec(
     `SELECT i.*, c.name AS client_name, c.email AS client_email,
-            c.phone AS client_phone, u.name AS created_by_name
+            c.phone AS client_phone, u.name AS created_by_name,
+            b.name AS business_name, b.phone AS business_phone,
+            b.address AS business_address, b.kra_pin AS business_kra_pin,
+            b.payment_details AS business_payment_details
      FROM invoices i
-     JOIN clients c ON c.id = i.client_id
-     JOIN users   u ON u.id = i.created_by
+     JOIN clients    c ON c.id = i.client_id
+     JOIN users      u ON u.id = i.created_by
+     JOIN businesses b ON b.id = i.business_id
      WHERE i.id = $1 AND i.business_id = $2`,
     [invoiceId, businessId]
   );

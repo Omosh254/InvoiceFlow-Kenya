@@ -1,0 +1,63 @@
+"use strict";
+const db = require("../config/database");
+
+// GET /api/v1/settings
+const getSettings = async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT name, email, phone, address, city, kra_pin, invoice_prefix,
+            invoice_counter, subscription_plan, payment_details
+     FROM businesses WHERE id = $1`,
+    [req.businessId]
+  );
+  if (!rows.length) return res.status(404).json({ success: false, error: "Business not found" });
+  const b = rows[0];
+  res.json({
+    success: true,
+    data: {
+      businessName:   b.name,
+      email:          b.email,
+      phone:          b.phone          || "",
+      address:        b.address        || "",
+      city:           b.city           || "",
+      kraPin:         b.kra_pin        || "",
+      invoicePrefix:  b.invoice_prefix || "INV",
+      subscriptionPlan: b.subscription_plan,
+      paymentDetails: b.payment_details || {},
+    },
+  });
+};
+
+// PATCH /api/v1/settings
+const updateSettings = async (req, res) => {
+  const {
+    businessName, phone, address, city, kraPin,
+    invoicePrefix, paymentDetails,
+  } = req.body;
+
+  await db.query(
+    `UPDATE businesses SET
+       name            = COALESCE($2, name),
+       phone           = COALESCE($3, phone),
+       address         = COALESCE($4, address),
+       city            = COALESCE($5, city),
+       kra_pin         = COALESCE($6, kra_pin),
+       invoice_prefix  = COALESCE($7, invoice_prefix),
+       payment_details = COALESCE($8, payment_details),
+       updated_at      = NOW()
+     WHERE id = $1`,
+    [
+      req.businessId,
+      businessName  || null,
+      phone         || null,
+      address       || null,
+      city          || null,
+      kraPin        || null,
+      invoicePrefix || null,
+      paymentDetails ? JSON.stringify(paymentDetails) : null,
+    ]
+  );
+
+  res.json({ success: true, message: "Settings updated successfully" });
+};
+
+module.exports = { getSettings, updateSettings };

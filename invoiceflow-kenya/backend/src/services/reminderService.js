@@ -114,7 +114,10 @@ const sendSMS = async ({ phone, message, invoiceId, businessId }) => {
  */
 const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
   const results = [];
-  const outstanding = (parseFloat(invoice.total) - parseFloat(invoice.paid)).toFixed(2);
+  // total is a string like "5000.00" from toKES(); paid_cents not in DTO so outstanding = total for unpaid
+  const totalCents    = Math.round(parseFloat(invoice.total || "0") * 100);
+  const outstanding   = (totalCents / 100).toFixed(2);
+  const outstandingFmt = `KES ${parseFloat(outstanding).toLocaleString("en-KE", { minimumFractionDigits: 2 })}`;
   const dueDate = new Date(invoice.dueAt).toLocaleDateString("en-KE", {
     day: "numeric", month: "long", year: "numeric",
   });
@@ -122,11 +125,11 @@ const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
   const defaultMessage =
     customMessage ||
     `Hi ${invoice.client.name}, this is a reminder that Invoice ${invoice.invoiceNumber} ` +
-    `for KES ${outstanding} was due on ${dueDate}. ` +
+    `for ${outstandingFmt} was due on ${dueDate}. ` +
     `Please arrange payment at your earliest convenience. ` +
-    `Thank you — InvoiceFlow Kenya`;
+    `Thank you — ${invoice.business?.name || "InvoiceFlow Kenya"}`;
 
-  const emailHtml = buildEmailHTML({ invoice, outstanding, dueDate });
+  const emailHtml = buildEmailHTML({ invoice, outstanding, outstandingFmt, dueDate });
 
   const sendEmail_ = () =>
     invoice.client.email
@@ -162,58 +165,131 @@ const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
 };
 
 // ─── EMAIL HTML TEMPLATE ──────────────────────────────────────────────────────
-const buildEmailHTML = ({ invoice, outstanding, dueDate }) => `
-<!DOCTYPE html>
-<html>
+const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
+  const pd      = invoice.business?.paymentDetails || {};
+  const bizName = invoice.business?.name || "InvoiceFlow Kenya";
+  const bizPhone = invoice.business?.phone || "";
+  const logoUrl = `${process.env.FRONTEND_URL || "http://localhost:5000"}/logo-option-1.png`;
+
+  const isOverdue = new Date(invoice.dueAt) < new Date();
+
+  const paymentSection = (pd.mpesaPaybill || pd.bankName) ? `
+    <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:18px 20px;margin-top:24px;">
+      <div style="font-size:13px;font-weight:700;color:#166534;margin-bottom:12px;">💳 Payment Details</div>
+      ${pd.mpesaPaybill ? `
+        <div style="margin-bottom:10px;">
+          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px;">M-Pesa Paybill</div>
+          <div style="font-size:15px;font-weight:800;color:#111827;">${pd.mpesaPaybill}</div>
+          <div style="font-size:12px;color:#6b7280;">Account Number: <strong>${pd.mpesaAccount || invoice.invoiceNumber}</strong></div>
+        </div>` : ""}
+      ${pd.bankName ? `
+        <div style="border-top:1px solid #d1fae5;padding-top:10px;margin-top:10px;">
+          <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px;">Bank Transfer</div>
+          <div style="font-size:14px;font-weight:700;color:#111827;">${pd.bankName}</div>
+          ${pd.bankAccount ? `<div style="font-size:12px;color:#6b7280;">Account: <strong>${pd.bankAccount}</strong></div>` : ""}
+          ${pd.bankBranch  ? `<div style="font-size:12px;color:#6b7280;">Branch: ${pd.bankBranch}</div>` : ""}
+        </div>` : ""}
+    </div>` : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <style>
-    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f0; margin: 0; padding: 20px; }
-    .card { background: white; border-radius: 12px; max-width: 580px; margin: 0 auto; overflow: hidden; }
-    .header { background: linear-gradient(135deg, #16a34a, #22c55e); padding: 28px 32px; }
-    .header h1 { color: white; margin: 0; font-size: 22px; }
-    .header p { color: rgba(255,255,255,0.8); margin: 6px 0 0; font-size: 13px; }
-    .body { padding: 28px 32px; }
-    .amount-box { background: #f0fdf4; border: 2px solid #bbf7d0; border-radius: 10px; padding: 18px; text-align: center; margin: 20px 0; }
-    .amount { font-size: 36px; font-weight: 800; color: #16a34a; }
-    .amount-label { font-size: 13px; color: #6b7280; margin-top: 4px; }
-    .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
-    .cta { display: block; background: #16a34a; color: white; text-decoration: none; text-align: center; padding: 14px; border-radius: 8px; margin-top: 24px; font-weight: 700; font-size: 15px; }
-    .footer { background: #f9fafb; padding: 16px 32px; font-size: 12px; color: #9ca3af; text-align: center; }
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Payment Reminder — ${invoice.invoiceNumber}</title>
 </head>
-<body>
-  <div class="card">
-    <div class="header">
-      <h1>🧾 Payment Reminder</h1>
-      <p>Invoice ${invoice.invoiceNumber} · InvoiceFlow Kenya</p>
-    </div>
-    <div class="body">
-      <p style="color:#374151;font-size:15px;">Dear <strong>${invoice.client.name}</strong>,</p>
-      <p style="color:#6b7280;font-size:14px;line-height:1.6;">
-        This is a friendly reminder that the following invoice is outstanding.
-        Please arrange payment at your earliest convenience.
-      </p>
-      <div class="amount-box">
-        <div class="amount">KES ${outstanding}</div>
-        <div class="amount-label">Outstanding Balance</div>
-      </div>
-      <div class="detail-row"><span style="color:#6b7280">Invoice Number</span><strong>${invoice.invoiceNumber}</strong></div>
-      <div class="detail-row"><span style="color:#6b7280">Due Date</span><strong style="color:#dc2626">${dueDate}</strong></div>
-      <div class="detail-row"><span style="color:#6b7280">Status</span><strong style="color:#f59e0b;text-transform:capitalize">${invoice.status}</strong></div>
-      <a href="#" class="cta">📱 Pay via M-Pesa Now</a>
-      <p style="font-size:12px;color:#9ca3af;margin-top:16px;">
-        M-Pesa Paybill: <strong>247247</strong> · Account: <strong>${invoice.invoiceNumber}</strong>
-      </p>
-    </div>
-    <div class="footer">
-      InvoiceFlow Kenya · Helping Kenyan businesses get paid faster<br>
-      If you believe this is an error, please contact us immediately.
-    </div>
-  </div>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:32px 16px;">
+    <tr><td align="center">
+      <table width="580" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08);max-width:580px;width:100%;">
+
+        <!-- HEADER -->
+        <tr>
+          <td style="background:linear-gradient(135deg,#0d6e3f,#16a34a);padding:28px 36px;">
+            <table width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td>
+                  <img src="${logoUrl}" width="36" height="36" alt="InvoiceFlow" style="display:inline-block;vertical-align:middle;margin-right:10px;border-radius:6px;">
+                  <span style="font-size:18px;font-weight:800;color:#ffffff;vertical-align:middle;">${bizName}</span>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding-top:16px;">
+                  <div style="font-size:22px;font-weight:800;color:#ffffff;">
+                    ${isOverdue ? "⚠️ Payment Overdue" : "📋 Payment Reminder"}
+                  </div>
+                  <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-top:4px;">
+                    Invoice ${invoice.invoiceNumber}
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- BODY -->
+        <tr>
+          <td style="padding:32px 36px;">
+            <p style="font-size:15px;color:#374151;margin:0 0 8px;">Dear <strong>${invoice.client.name}</strong>,</p>
+            <p style="font-size:14px;color:#6b7280;line-height:1.7;margin:0 0 24px;">
+              ${isOverdue
+                ? `Your payment for invoice <strong>${invoice.invoiceNumber}</strong> was due on <strong style="color:#dc2626;">${dueDate}</strong> and is now overdue. We kindly ask that you arrange payment as soon as possible to avoid any service interruptions.`
+                : `This is a friendly reminder that invoice <strong>${invoice.invoiceNumber}</strong> from <strong>${bizName}</strong> is due on <strong>${dueDate}</strong>. Please arrange payment at your earliest convenience.`
+              }
+            </p>
+
+            <!-- AMOUNT BOX -->
+            <table width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="background:#f0fdf4;border:2px solid #86efac;border-radius:12px;padding:22px;text-align:center;">
+                  <div style="font-size:11px;font-weight:700;color:#16a34a;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Outstanding Balance</div>
+                  <div style="font-size:38px;font-weight:900;color:#0d6e3f;font-family:Georgia,serif;">${outstandingFmt}</div>
+                </td>
+              </tr>
+            </table>
+
+            <!-- INVOICE DETAILS -->
+            <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
+              <tr style="background:#f9fafb;">
+                <td style="padding:10px 16px;font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e5e7eb;">Invoice Details</td>
+              </tr>
+              <tr>
+                <td style="padding:11px 16px;font-size:13px;color:#6b7280;border-bottom:1px solid #f3f4f6;">Invoice Number</td>
+                <td style="padding:11px 16px;font-size:13px;font-weight:700;color:#111827;text-align:right;border-bottom:1px solid #f3f4f6;">${invoice.invoiceNumber}</td>
+              </tr>
+              <tr>
+                <td style="padding:11px 16px;font-size:13px;color:#6b7280;border-bottom:1px solid #f3f4f6;">Due Date</td>
+                <td style="padding:11px 16px;font-size:13px;font-weight:700;color:${isOverdue ? "#dc2626" : "#111827"};text-align:right;border-bottom:1px solid #f3f4f6;">${dueDate}${isOverdue ? " (Overdue)" : ""}</td>
+              </tr>
+              <tr>
+                <td style="padding:11px 16px;font-size:13px;color:#6b7280;">Amount Due</td>
+                <td style="padding:11px 16px;font-size:13px;font-weight:800;color:#0d6e3f;text-align:right;">${outstandingFmt}</td>
+              </tr>
+            </table>
+
+            ${paymentSection}
+
+            <p style="font-size:12px;color:#9ca3af;margin-top:28px;line-height:1.7;">
+              If you have already made this payment, please disregard this reminder. For any queries, reply to this email or contact <strong>${bizName}</strong>${bizPhone ? ` on <strong>${bizPhone}</strong>` : ""}.
+            </p>
+          </td>
+        </tr>
+
+        <!-- FOOTER -->
+        <tr>
+          <td style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:18px 36px;text-align:center;">
+            <p style="font-size:12px;color:#9ca3af;margin:0;">
+              Sent via <strong style="color:#0d6e3f;">InvoiceFlow Kenya</strong> · Helping Kenyan businesses get paid faster
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td></tr>
+  </table>
 </body>
-</html>
-`;
+</html>`;
+};
 
 // ─── LOG TO DB ─────────────────────────────────────────────────────────────────
 const logReminder = async ({ invoiceId, businessId, channel, status, message }) => {

@@ -1,14 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import { useAuth } from "@/lib/AuthContext";
 import toast from "react-hot-toast";
+import api from "@/lib/api";
 
 const TABS = [
   { key: "profile",       label: "Business Profile",    icon: "🏢" },
   { key: "invoice",       label: "Invoice Settings",    icon: "📋" },
+  { key: "payment",       label: "Payment Details",     icon: "💳" },
   { key: "notifications", label: "Notifications",       icon: "🔔" },
-  { key: "plan",          label: "Subscription Plan",   icon: "💳" },
+  { key: "plan",          label: "Subscription Plan",   icon: "⭐" },
 ];
 
 export default function SettingsPage() {
@@ -22,6 +24,7 @@ export default function SettingsPage() {
     email:        user?.email          || "",
     phone:        "",
     address:      "",
+    city:         "",
     kraPin:       "",
     currency:     "KES",
   });
@@ -33,6 +36,16 @@ export default function SettingsPage() {
     notes:        "Thank you for your business. Payment is due within the agreed terms.",
   });
 
+  const [paymentDetails, setPaymentDetails] = useState({
+    mpesaPaybill:  "",
+    mpesaAccount:  "",
+    bankName:      "",
+    bankAccount:   "",
+    bankBranch:    "",
+  });
+
+  const [savingPayment, setSavingPayment] = useState(false);
+
   const [notifConf, setNotifConf] = useState({
     autoReminders:     true,
     reminderDaysBefore: "3",
@@ -40,22 +53,61 @@ export default function SettingsPage() {
     paymentConfirm:    true,
   });
 
-  const setP  = (k, v) => setProfile(p    => ({ ...p, [k]: v }));
-  const setIC = (k, v) => setInvoiceConf(p => ({ ...p, [k]: v }));
-  const setN  = (k, v) => setNotifConf(p  => ({ ...p, [k]: v }));
+  const setP  = (k, v) => setProfile(p       => ({ ...p, [k]: v }));
+  const setIC = (k, v) => setInvoiceConf(p   => ({ ...p, [k]: v }));
+  const setN  = (k, v) => setNotifConf(p     => ({ ...p, [k]: v }));
+  const setPD = (k, v) => setPaymentDetails(p => ({ ...p, [k]: v }));
+
+  // Load settings from API on mount
+  useEffect(() => {
+    api.get("/settings").then(res => {
+      const d = res.data.data;
+      setProfile(p => ({
+        ...p,
+        businessName: d.businessName || p.businessName,
+        email:        d.email        || p.email,
+        phone:        d.phone        || "",
+        address:      d.address      || "",
+        city:         d.city         || "",
+        kraPin:       d.kraPin       || "",
+      }));
+      setInvoiceConf(p => ({ ...p, prefix: d.invoicePrefix || "INV" }));
+      if (d.paymentDetails) setPaymentDetails(pd => ({ ...pd, ...d.paymentDetails }));
+    }).catch(() => {});
+  }, []);
 
   const saveProfile = async () => {
     setSavingProf(true);
-    await new Promise(r => setTimeout(r, 600));
+    try {
+      await api.patch("/settings", {
+        businessName:  profile.businessName,
+        phone:         profile.phone,
+        address:       profile.address,
+        city:          profile.city,
+        kraPin:        profile.kraPin,
+        invoicePrefix: invoiceConf.prefix,
+      });
+      toast.success("Business profile saved");
+    } catch { toast.error("Failed to save profile"); }
     setSavingProf(false);
-    toast.success("Business profile saved");
   };
 
   const saveInvoice = async () => {
     setSavingInv(true);
-    await new Promise(r => setTimeout(r, 600));
+    try {
+      await api.patch("/settings", { invoicePrefix: invoiceConf.prefix });
+      toast.success("Invoice settings saved");
+    } catch { toast.error("Failed to save invoice settings"); }
     setSavingInv(false);
-    toast.success("Invoice settings saved");
+  };
+
+  const savePaymentDetails = async () => {
+    setSavingPayment(true);
+    try {
+      await api.patch("/settings", { paymentDetails });
+      toast.success("Payment details saved — they'll appear on reminder emails");
+    } catch { toast.error("Failed to save payment details"); }
+    setSavingPayment(false);
   };
 
   return (
@@ -155,6 +207,73 @@ export default function SettingsPage() {
               <div style={{ marginTop: 20 }}>
                 <SaveBtn onClick={saveInvoice} loading={savingInv} label="Save Invoice Settings" />
               </div>
+            </Panel>
+          )}
+
+          {/* ── Payment Details ── */}
+          {tab === "payment" && (
+            <Panel title="Payment Details" subtitle="These details appear on every reminder email sent to your clients">
+              <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 10, padding: "12px 16px", marginBottom: 24, fontSize: 13, color: "#166534", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                <span style={{ fontSize: 18 }}>💡</span>
+                <span>Fill in your M-Pesa and/or bank details below. They will show automatically on all payment reminder emails so your clients know exactly how to pay you.</span>
+              </div>
+
+              <div style={{ marginBottom: 28 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+                  <div style={{ width: 32, height: 32, background: "#0d6e3f", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📱</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0d1117" }}>M-Pesa</div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <Field label="Paybill / Till Number" value={paymentDetails.mpesaPaybill}
+                    onChange={v => setPD("mpesaPaybill", v)} placeholder="e.g. 247247" />
+                  <Field label="Account Number" value={paymentDetails.mpesaAccount}
+                    onChange={v => setPD("mpesaAccount", v)} placeholder="e.g. Invoice number or business name" />
+                </div>
+              </div>
+
+              <div style={{ borderTop: "1px solid #e5eaf0", paddingTop: 24, marginBottom: 24 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+                  <div style={{ width: 32, height: 32, background: "#1d4ed8", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🏦</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0d1117" }}>Bank Transfer</div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <Field label="Bank Name" value={paymentDetails.bankName}
+                    onChange={v => setPD("bankName", v)} placeholder="e.g. Equity Bank" />
+                  <Field label="Account Number" value={paymentDetails.bankAccount}
+                    onChange={v => setPD("bankAccount", v)} placeholder="e.g. 0123456789" />
+                  <div style={{ gridColumn: "1/-1" }}>
+                    <Field label="Branch Name (optional)" value={paymentDetails.bankBranch}
+                      onChange={v => setPD("bankBranch", v)} placeholder="e.g. Westlands Branch, Nairobi" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Preview */}
+              {(paymentDetails.mpesaPaybill || paymentDetails.bankName) && (
+                <div style={{ background: "#f9fafb", border: "1px dashed #d1d5db", borderRadius: 10, padding: "16px 20px", marginBottom: 20 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 10 }}>📧 Preview — how it appears in emails</div>
+                  <div style={{ background: "#f0fdf4", border: "1.5px solid #bbf7d0", borderRadius: 8, padding: "14px 16px" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "#166534", marginBottom: 8 }}>💳 Payment Details</div>
+                    {paymentDetails.mpesaPaybill && (
+                      <div style={{ marginBottom: 8 }}>
+                        <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase" }}>M-Pesa Paybill</div>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: "#111827" }}>{paymentDetails.mpesaPaybill}</div>
+                        <div style={{ fontSize: 12, color: "#6b7280" }}>Account: <strong>{paymentDetails.mpesaAccount || "Invoice Number"}</strong></div>
+                      </div>
+                    )}
+                    {paymentDetails.bankName && (
+                      <div style={{ borderTop: paymentDetails.mpesaPaybill ? "1px solid #d1fae5" : "none", paddingTop: paymentDetails.mpesaPaybill ? 8 : 0 }}>
+                        <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase" }}>Bank Transfer</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: "#111827" }}>{paymentDetails.bankName}</div>
+                        {paymentDetails.bankAccount && <div style={{ fontSize: 12, color: "#6b7280" }}>Account: <strong>{paymentDetails.bankAccount}</strong></div>}
+                        {paymentDetails.bankBranch  && <div style={{ fontSize: 12, color: "#6b7280" }}>Branch: {paymentDetails.bankBranch}</div>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <SaveBtn onClick={savePaymentDetails} loading={savingPayment} label="Save Payment Details" />
             </Panel>
           )}
 
