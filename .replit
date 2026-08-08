@@ -49,3 +49,7 @@ build = ["bash", "-c", "cd invoiceflow-kenya/backend && npm install && node migr
 EMAIL_FROM = "InvoiceFlow Kenya <vickyomondi7@gmail.com>"
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = "587"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 180000
