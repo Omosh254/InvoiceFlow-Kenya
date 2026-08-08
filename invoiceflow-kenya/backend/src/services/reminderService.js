@@ -7,30 +7,37 @@
 
 "use strict";
 
-const { Resend } = require("resend");
+const nodemailer = require("nodemailer");
 const db = require("../config/database");
 const logger = require("../config/logger");
 
-// ─── RESEND CLIENT ────────────────────────────────────────────────────────────
-const getResendClient = () => new Resend(process.env.RESEND_API_KEY);
+// ─── EMAIL TRANSPORT ──────────────────────────────────────────────────────────
+const getEmailTransport = () =>
+  nodemailer.createTransport({
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port: parseInt(process.env.SMTP_PORT) || 587,
+    secure: false,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
 
 // ─── SEND EMAIL ───────────────────────────────────────────────────────────────
 const sendEmail = async ({ to, subject, html, invoiceId, businessId }) => {
-  const resend = getResendClient();
+  const transport = getEmailTransport();
 
   try {
-    const { data, error } = await resend.emails.send({
-      from: process.env.EMAIL_FROM || "InvoiceFlow Kenya <onboarding@resend.dev>",
+    const info = await transport.sendMail({
+      from: process.env.EMAIL_FROM || `InvoiceFlow Kenya <${process.env.SMTP_USER}>`,
       to,
       subject,
       html,
     });
 
-    if (error) throw new Error(error.message);
-
     await logReminder({ invoiceId, businessId, channel: "email", status: "sent", message: subject });
-    logger.info(`Email sent → ${to} | id: ${data.id}`);
-    return { success: true, messageId: data.id };
+    logger.info(`Email sent → ${to} | messageId: ${info.messageId}`);
+    return { success: true, messageId: info.messageId };
   } catch (error) {
     await logReminder({ invoiceId, businessId, channel: "email", status: "failed", message: error.message });
     logger.error(`Email failed → ${to}: ${error.message}`);
