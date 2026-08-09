@@ -33,6 +33,7 @@ export default function RemindersPage() {
   const [bulkPanel, setBulkPanel] = useState(null); // "whatsapp" | "email" | null
   const [bulkSending, setBulkSending] = useState(false);
   const [bulkFailures, setBulkFailures] = useState([]); // [{ inv, reason }]
+  const [waBlocked, setWaBlocked] = useState([]); // invoices whose WhatsApp tab was popup-blocked
 
   const load = async () => {
     setLoading(true);
@@ -88,7 +89,8 @@ export default function RemindersPage() {
   const sendWhatsApp = (inv) => {
     const link = waLink(inv);
     if (!link) return toast.error("This client has no phone number on file");
-    window.open(link, "_blank");
+    const win = window.open(link, "_blank");
+    if (!win) return toast.error(`Popup blocked — allow popups for this site to open WhatsApp for ${inv.client?.name}`);
     setSentLog(l => [{ ...inv, sentAt: new Date().toISOString(), channel:"whatsapp" }, ...l]);
     toast.success(`💬 WhatsApp opened for ${inv.client?.name}`);
   };
@@ -326,7 +328,7 @@ export default function RemindersPage() {
           <div style={{ width:1, height:28, background:"#374151" }} />
 
           {/* WA button */}
-          <button onClick={() => setBulkPanel("whatsapp")} disabled={selectedWithWA.length===0}
+          <button onClick={() => { setWaBlocked([]); setBulkPanel("whatsapp"); }} disabled={selectedWithWA.length===0}
             style={{ display:"flex", alignItems:"center", gap:7, background:"#16a34a", border:"none", color:"#fff", borderRadius:9, padding:"9px 16px", fontSize:13, fontWeight:700, cursor: selectedWithWA.length?"pointer":"not-allowed", opacity: selectedWithWA.length?1:0.5 }}>
             <WAIcon white /> WhatsApp {selectedWithWA.length > 0 && <span style={{ background:"rgba(255,255,255,0.25)", borderRadius:6, padding:"1px 7px", fontSize:11 }}>{selectedWithWA.length}</span>}
           </button>
@@ -379,22 +381,62 @@ export default function RemindersPage() {
                   ⚠ {selectedInvoices.length - selectedWithWA.length} selected invoice{selectedInvoices.length-selectedWithWA.length!==1?"s":""} skipped — those clients have no phone number.
                 </div>
               )}
+              {waBlocked.length > 0 && (
+                <div style={{ marginTop:14, background:"#fef2f2", border:"1px solid #fca5a5", borderRadius:10, padding:"12px 14px" }}>
+                  <div style={{ fontSize:12, fontWeight:700, color:"#dc2626", marginBottom:4 }}>
+                    ⚠ {waBlocked.length} chat{waBlocked.length!==1?"s":""} did not open — blocked by your browser's popup blocker
+                  </div>
+                  <div style={{ fontSize:11, color:"#991b1b", marginBottom:8 }}>
+                    These were NOT logged as sent. Open each one below, or allow popups for this site and retry.
+                  </div>
+                  {waBlocked.map(inv => (
+                    <div key={inv.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"7px 0", borderBottom:"1px solid #fee2e2", gap:12 }}>
+                      <div>
+                        <div style={{ fontSize:12, fontWeight:700, color:"#111827" }}>{inv.client?.name}</div>
+                        <div style={{ fontSize:11, color:"#9ca3af" }}>{inv.invoiceNumber} · {fmtKES(inv.total)}</div>
+                      </div>
+                      <a href={waLink(inv)} target="_blank" rel="noopener noreferrer"
+                        onClick={() => {
+                          setSentLog(l => [{ ...inv, sentAt:new Date().toISOString(), channel:"whatsapp" }, ...l]);
+                          setWaBlocked(b => b.filter(x => x.id !== inv.id));
+                        }}
+                        style={{ display:"flex", alignItems:"center", gap:6, background:"#f0fdf4", border:"1.5px solid #86efac", color:"#16a34a", borderRadius:8, padding:"6px 12px", fontSize:12, fontWeight:700, textDecoration:"none", whiteSpace:"nowrap" }}>
+                        <WAIcon /> Open WhatsApp
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div style={{ padding:"14px 24px", borderTop:"1px solid #f0f4f8", display:"flex", gap:10 }}>
               <button onClick={() => setBulkPanel(null)} style={{ flex:1, padding:"10px", border:"1.5px solid #e5e7eb", borderRadius:9, background:"#f9fafb", color:"#6b7280", fontSize:13, fontWeight:600, cursor:"pointer" }}>
                 Close
               </button>
               <button onClick={async () => {
-                for (const inv of selectedWithWA) {
-                  window.open(waLink(inv), "_blank");
+                const targets = waBlocked.length > 0 ? waBlocked : selectedWithWA;
+                const blocked = [];
+                let opened = 0;
+                for (const inv of targets) {
+                  const win = window.open(waLink(inv), "_blank");
+                  if (!win) {
+                    blocked.push(inv);
+                    continue;
+                  }
+                  opened++;
                   setSentLog(l => [{ ...inv, sentAt:new Date().toISOString(), channel:"whatsapp" }, ...l]);
                   await new Promise(r => setTimeout(r, 500));
                 }
-                toast.success(`💬 Opened ${selectedWithWA.length} WhatsApp chat${selectedWithWA.length!==1?"s":""}`);
-                setBulkPanel(null);
-                clearSelection();
-              }} style={{ flex:2, padding:"10px", border:"none", borderRadius:9, background:"linear-gradient(135deg,#16a34a,#22c55e)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer" }}>
-                🚀 Open All in WhatsApp ({selectedWithWA.length})
+                setWaBlocked(blocked);
+                if (blocked.length === 0) {
+                  toast.success(`💬 Opened ${opened} WhatsApp chat${opened!==1?"s":""}`);
+                  setBulkPanel(null);
+                  clearSelection();
+                } else {
+                  if (opened > 0) toast.success(`💬 Opened ${opened} of ${targets.length} WhatsApp chat${targets.length!==1?"s":""}`);
+                  toast.error(`${blocked.length} chat${blocked.length!==1?"s":""} blocked by your browser's popup blocker — open them individually below`);
+                }
+              }} style={{ flex:2, padding:"10px", border:"none", borderRadius:9, background: waBlocked.length>0 ? "linear-gradient(135deg,#dc2626,#ef4444)" : "linear-gradient(135deg,#16a34a,#22c55e)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer" }}>
+                {waBlocked.length > 0 ? `🔄 Retry ${waBlocked.length} Blocked` : `🚀 Open All in WhatsApp (${selectedWithWA.length})`}
               </button>
             </div>
           </div>
