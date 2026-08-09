@@ -5,7 +5,7 @@ const db = require("../config/database");
 const getSettings = async (req, res) => {
   const { rows } = await db.query(
     `SELECT name, email, phone, address, city, kra_pin, invoice_prefix,
-            invoice_counter, subscription_plan, payment_details
+            invoice_counter, plan, payment_details
      FROM businesses WHERE id = $1`,
     [req.businessId]
   );
@@ -21,7 +21,7 @@ const getSettings = async (req, res) => {
       city:           b.city           || "",
       kraPin:         b.kra_pin        || "",
       invoicePrefix:  b.invoice_prefix || "INV",
-      subscriptionPlan: b.subscription_plan,
+      subscriptionPlan: b.plan,
       paymentDetails: b.payment_details || {},
     },
   });
