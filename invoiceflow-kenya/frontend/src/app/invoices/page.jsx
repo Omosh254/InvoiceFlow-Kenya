@@ -100,7 +100,7 @@ export default function InvoicesPage() {
     try {
       await remindersApi.send({ invoiceId: inv.id, channel: "email" });
       toast.success("Email reminder sent ✓");
-    } catch { toast.error("Could not send reminder — check email settings"); }
+    } catch (e) { toast.error(e?.error || "Could not send reminder — check email settings"); }
   };
 
   const copyShareLink = (inv) => {

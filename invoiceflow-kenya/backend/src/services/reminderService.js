@@ -164,14 +164,19 @@ const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
       ? sendSMS({ phone: invoice.client.phone || invoice.client.mpesaPhone, message: defaultMessage, invoiceId: invoice.id, businessId: invoice.businessId })
       : Promise.reject(new Error("No client phone on record"));
 
-  try {
-    if (channel === "email" || channel === "all") results.push(await sendEmail_());
-    if (channel === "whatsapp" || channel === "all") results.push(await sendWhatsApp_());
-    if (channel === "sms" || channel === "all") results.push(await sendSMS_());
-  } catch (error) {
-    // Don't throw — return partial results
-    logger.warn(`Reminder partial failure: ${error.message}`);
-  }
+  const attempt = async (channelName, fn) => {
+    try {
+      const result = await fn();
+      results.push({ channel: channelName, success: true, ...result });
+    } catch (error) {
+      logger.warn(`Reminder failure (${channelName}): ${error.message}`);
+      results.push({ channel: channelName, success: false, error: error.message });
+    }
+  };
+
+  if (channel === "email" || channel === "all") await attempt("email", sendEmail_);
+  if (channel === "whatsapp" || channel === "all") await attempt("whatsapp", sendWhatsApp_);
+  if (channel === "sms" || channel === "all") await attempt("sms", sendSMS_);
 
   return results;
 };

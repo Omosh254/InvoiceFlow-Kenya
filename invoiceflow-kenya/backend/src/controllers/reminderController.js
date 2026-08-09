@@ -31,16 +31,39 @@ const sendReminder = async (req, res) => {
   if (invoice.status === "paid") throw new AppError("Invoice is already paid — no reminder needed", 400);
   if (invoice.status === "cancelled") throw new AppError("Cannot send reminder for a cancelled invoice", 400);
 
-  await reminderService.sendInvoiceReminder({
+  const results = await reminderService.sendInvoiceReminder({
     invoice,
     channel,
     customMessage: message,
   });
 
-  res.json({
-    success: true,
-    message: `Reminder sent via ${channel} to ${invoice.client.name}`,
-    data: { invoiceNumber: invoice.invoiceNumber, channel, clientName: invoice.client.name },
+  const sent = results.filter((r) => r.success);
+  const failed = results.filter((r) => !r.success);
+  const allFailed = sent.length === 0;
+
+  let responseMessage;
+  if (allFailed) {
+    responseMessage =
+      failed.length === 1
+        ? failed[0].error
+        : `Reminder failed: ${failed.map((r) => `${r.channel} (${r.error})`).join("; ")}`;
+  } else if (failed.length > 0) {
+    responseMessage =
+      `Reminder sent via ${sent.map((r) => r.channel).join(", ")} to ${invoice.client.name}, ` +
+      `but failed via ${failed.map((r) => `${r.channel} (${r.error})`).join("; ")}`;
+  } else {
+    responseMessage = `Reminder sent via ${sent.map((r) => r.channel).join(", ")} to ${invoice.client.name}`;
+  }
+
+  res.status(allFailed ? 502 : 200).json({
+    success: !allFailed,
+    ...(allFailed ? { error: responseMessage } : { message: responseMessage }),
+    data: {
+      invoiceNumber: invoice.invoiceNumber,
+      channel,
+      clientName: invoice.client.name,
+      results,
+    },
   });
 };
 
