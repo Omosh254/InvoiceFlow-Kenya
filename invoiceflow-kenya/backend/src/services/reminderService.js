@@ -172,14 +172,31 @@ const sendInvoiceReminder = async ({ invoice, channel, customMessage }) => {
   return results;
 };
 
+// ─── PUBLIC BASE URL ──────────────────────────────────────────────────────────
+/**
+ * Resolves the app's public base URL for email assets (e.g. the logo).
+ * Priority:
+ *   1. PUBLIC_APP_URL — explicit override (e.g. a custom domain)
+ *   2. In a published deployment (REPLIT_DEPLOYMENT set), the permanent
+ *      production domain from REPLIT_DOMAINS (first entry)
+ *   3. In development, the temporary REPLIT_DEV_DOMAIN
+ */
+const getPublicBaseUrl = () => {
+  if (process.env.PUBLIC_APP_URL) return process.env.PUBLIC_APP_URL.replace(/\/+$/, "");
+  if (process.env.REPLIT_DEPLOYMENT && process.env.REPLIT_DOMAINS) {
+    const domain = process.env.REPLIT_DOMAINS.split(",")[0].trim();
+    if (domain) return `https://${domain}`;
+  }
+  if (process.env.REPLIT_DEV_DOMAIN) return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  return "";
+};
+
 // ─── EMAIL HTML TEMPLATE ──────────────────────────────────────────────────────
 const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
   const pd      = invoice.business?.paymentDetails || {};
   const bizName = invoice.business?.name || "InvoiceFlow Kenya";
   const bizPhone = invoice.business?.phone || "";
-  const logoUrl = process.env.PUBLIC_APP_URL
-    ? `${process.env.PUBLIC_APP_URL}/logo.png`
-    : (process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}/logo.png` : "");
+  const logoUrl = getPublicBaseUrl() ? `${getPublicBaseUrl()}/logo.png` : "";
 
   const isOverdue = new Date(invoice.dueAt) < new Date();
 
