@@ -32,6 +32,7 @@ export default function RemindersPage() {
   const [selected,  setSelected]  = useState(new Set());
   const [bulkPanel, setBulkPanel] = useState(null); // "whatsapp" | "email" | null
   const [bulkSending, setBulkSending] = useState(false);
+  const [bulkFailures, setBulkFailures] = useState([]); // [{ inv, reason }]
 
   const load = async () => {
     setLoading(true);
@@ -93,22 +94,38 @@ export default function RemindersPage() {
   };
 
   /* ── Bulk email ── */
-  const doBulkEmail = async () => {
-    if (!selectedWithEmail.length) return;
+  const runBulkEmail = async (invoices) => {
+    if (!invoices.length) return;
     setBulkSending(true);
     let ok = 0;
-    for (const inv of selectedWithEmail) {
+    const failures = [];
+    for (const inv of invoices) {
+      if (!inv.client?.email) {
+        failures.push({ inv, reason: "No email address on file for this client" });
+        continue;
+      }
       try {
         await remindersApi.send({ invoiceId: inv.id, channel: "email" });
         setSentLog(l => [{ ...inv, sentAt: new Date().toISOString(), channel:"email" }, ...l]);
         ok++;
-      } catch { /* continue */ }
+      } catch (e) {
+        failures.push({ inv, reason: e?.error || e?.message || "Could not send email — check SMTP settings" });
+      }
     }
-    toast.success(`📧 Sent ${ok} of ${selectedWithEmail.length} email reminder${ok!==1?"s":""}`);
+    setBulkFailures(failures);
     setBulkSending(false);
-    setBulkPanel(null);
-    clearSelection();
+    if (failures.length === 0) {
+      toast.success(`📧 Sent ${ok} of ${invoices.length} email reminder${ok!==1?"s":""}`);
+      setBulkPanel(null);
+      clearSelection();
+    } else {
+      if (ok > 0) toast.success(`📧 Sent ${ok} of ${invoices.length} email reminder${ok!==1?"s":""}`);
+      toast.error(`${failures.length} reminder${failures.length!==1?"s":""} failed — see details below`);
+    }
   };
+
+  const doBulkEmail = () => runBulkEmail(selectedWithEmail);
+  const retryFailedEmails = () => runBulkEmail(bulkFailures.map(f => f.inv));
 
   return (
     <AppLayout title="Reminders" unpaidCount={unpaid.length}>
@@ -315,7 +332,7 @@ export default function RemindersPage() {
           </button>
 
           {/* Email button */}
-          <button onClick={() => setBulkPanel("email")} disabled={selectedWithEmail.length===0}
+          <button onClick={() => { setBulkFailures([]); setBulkPanel("email"); }} disabled={selectedWithEmail.length===0}
             style={{ display:"flex", alignItems:"center", gap:7, background:"#2563eb", border:"none", color:"#fff", borderRadius:9, padding:"9px 16px", fontSize:13, fontWeight:700, cursor: selectedWithEmail.length?"pointer":"not-allowed", opacity: selectedWithEmail.length?1:0.5 }}>
             📧 Email {selectedWithEmail.length > 0 && <span style={{ background:"rgba(255,255,255,0.25)", borderRadius:6, padding:"1px 7px", fontSize:11 }}>{selectedWithEmail.length}</span>}
           </button>
@@ -387,7 +404,7 @@ export default function RemindersPage() {
       {/* ── Bulk Email Panel ── */}
       {bulkPanel === "email" && (
         <>
-          <div onClick={() => setBulkPanel(null)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.4)", zIndex:1000 }} />
+          <div onClick={() => { if (!bulkSending) { setBulkPanel(null); setBulkFailures([]); } }} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.4)", zIndex:1000 }} />
           <div style={{
             position:"fixed", top:"50%", left:"50%", transform:"translate(-50%,-50%)",
             background:"#fff", borderRadius:20, boxShadow:"0 24px 80px rgba(0,0,0,0.25)",
@@ -414,16 +431,38 @@ export default function RemindersPage() {
                   ⚠ {selectedInvoices.length - selectedWithEmail.length} skipped — no email address.
                 </div>
               )}
+              {bulkFailures.length > 0 && (
+                <div style={{ marginTop:14, background:"#fef2f2", border:"1px solid #fca5a5", borderRadius:10, padding:"12px 14px", maxHeight:180, overflowY:"auto" }}>
+                  <div style={{ fontSize:12, fontWeight:700, color:"#dc2626", marginBottom:8 }}>
+                    ⚠ {bulkFailures.length} reminder{bulkFailures.length!==1?"s":""} failed to send
+                  </div>
+                  {bulkFailures.map(({ inv, reason }) => (
+                    <div key={inv.id} style={{ padding:"6px 0", borderBottom:"1px solid #fee2e2" }}>
+                      <div style={{ fontSize:12, fontWeight:600, color:"#111827" }}>
+                        {inv.invoiceNumber} — {inv.client?.name}
+                      </div>
+                      <div style={{ fontSize:11, color:"#dc2626", marginTop:1 }}>{reason}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div style={{ padding:"14px 26px", borderTop:"1px solid #f0f4f8", display:"flex", gap:10 }}>
-              <button onClick={() => setBulkPanel(null)} disabled={bulkSending}
+              <button onClick={() => { setBulkPanel(null); setBulkFailures([]); }} disabled={bulkSending}
                 style={{ flex:1, padding:"10px", border:"1.5px solid #e5e7eb", borderRadius:9, background:"#f9fafb", color:"#6b7280", fontSize:13, fontWeight:600, cursor:"pointer" }}>
-                Cancel
+                {bulkFailures.length > 0 ? "Close" : "Cancel"}
               </button>
-              <button onClick={doBulkEmail} disabled={bulkSending}
-                style={{ flex:2, padding:"10px", border:"none", borderRadius:9, background:"linear-gradient(135deg,#2563eb,#3b82f6)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer", opacity:bulkSending?0.7:1 }}>
-                {bulkSending ? "Sending…" : `📧 Send ${selectedWithEmail.length} Email${selectedWithEmail.length!==1?"s":""}`}
-              </button>
+              {bulkFailures.length > 0 ? (
+                <button onClick={retryFailedEmails} disabled={bulkSending}
+                  style={{ flex:2, padding:"10px", border:"none", borderRadius:9, background:"linear-gradient(135deg,#dc2626,#ef4444)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer", opacity:bulkSending?0.7:1 }}>
+                  {bulkSending ? "Retrying…" : `🔄 Retry ${bulkFailures.length} Failed`}
+                </button>
+              ) : (
+                <button onClick={doBulkEmail} disabled={bulkSending}
+                  style={{ flex:2, padding:"10px", border:"none", borderRadius:9, background:"linear-gradient(135deg,#2563eb,#3b82f6)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer", opacity:bulkSending?0.7:1 }}>
+                  {bulkSending ? "Sending…" : `📧 Send ${selectedWithEmail.length} Email${selectedWithEmail.length!==1?"s":""}`}
+                </button>
+              )}
             </div>
           </div>
         </>
