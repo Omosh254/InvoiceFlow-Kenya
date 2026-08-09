@@ -22,8 +22,11 @@ const overdueReminderJob = async () => {
     const { rows } = await db.query(`
       SELECT i.id, i.business_id, i.invoice_number, i.due_at, i.total_cents,
              c.name AS client_name, c.email, c.phone, c.mpesa_phone
-      FROM invoices i JOIN clients c ON c.id=i.client_id
+      FROM invoices i
+      JOIN clients c ON c.id=i.client_id
+      JOIN businesses b ON b.id=i.business_id
       WHERE i.status='unpaid' AND i.due_at < CURRENT_DATE
+        AND COALESCE((b.notification_preferences->>'autoReminders')::boolean, true)
         AND NOT EXISTS (
           SELECT 1 FROM reminders r
           WHERE r.invoice_id=i.id AND r.status='sent'
@@ -58,9 +61,15 @@ const preDueReminderJob = async () => {
   try {
     const { rows } = await db.query(`
       SELECT i.id, i.business_id, i.invoice_number, i.due_at, i.total_cents,
-             c.name AS client_name, c.email
-      FROM invoices i JOIN clients c ON c.id=i.client_id
-      WHERE i.status='unpaid' AND i.due_at = CURRENT_DATE + INTERVAL '3 days'
+             c.name AS client_name, c.email,
+             COALESCE((b.notification_preferences->>'reminderDaysBefore')::int, 3) AS days_before
+      FROM invoices i
+      JOIN clients c ON c.id=i.client_id
+      JOIN businesses b ON b.id=i.business_id
+      WHERE i.status='unpaid'
+        AND COALESCE((b.notification_preferences->>'autoReminders')::boolean, true)
+        AND i.due_at::date = CURRENT_DATE
+          + (COALESCE((b.notification_preferences->>'reminderDaysBefore')::int, 3) * INTERVAL '1 day')
         AND NOT EXISTS (
           SELECT 1 FROM reminders r WHERE r.invoice_id=i.id
             AND r.sent_at > NOW() - INTERVAL '3 days'
@@ -81,7 +90,7 @@ const preDueReminderJob = async () => {
           channel: "email",
           customMessage:
             `Hi ${inv.client_name}, Invoice ${inv.invoice_number} ` +
-            `(KES ${(inv.total_cents/100).toFixed(2)}) is due in 3 days. ` +
+            `(KES ${(inv.total_cents/100).toFixed(2)}) is due in ${inv.days_before} day${inv.days_before === 1 ? "" : "s"}. ` +
             `Please arrange payment. — InvoiceFlow Kenya`,
         });
       } catch (e) { /* non-fatal */ }

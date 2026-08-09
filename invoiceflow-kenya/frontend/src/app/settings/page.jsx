@@ -73,6 +73,16 @@ export default function SettingsPage() {
       }));
       setInvoiceConf(p => ({ ...p, prefix: d.invoicePrefix || "INV" }));
       if (d.paymentDetails) setPaymentDetails(pd => ({ ...pd, ...d.paymentDetails }));
+      if (d.notificationPreferences) {
+        const np = d.notificationPreferences;
+        setNotifConf(n => ({
+          ...n,
+          autoReminders:      np.autoReminders      ?? n.autoReminders,
+          reminderDaysBefore: String(np.reminderDaysBefore ?? n.reminderDaysBefore),
+          overdueAlert:       np.overdueAlert       ?? n.overdueAlert,
+          paymentConfirm:     np.paymentConfirm     ?? n.paymentConfirm,
+        }));
+      }
     }).catch(() => {});
   }, []);
 
@@ -99,6 +109,23 @@ export default function SettingsPage() {
       toast.success("Invoice settings saved");
     } catch { toast.error("Failed to save invoice settings"); }
     setSavingInv(false);
+  };
+
+  const [savingNotif, setSavingNotif] = useState(false);
+  const saveNotifications = async () => {
+    setSavingNotif(true);
+    try {
+      await api.patch("/settings", {
+        notificationPreferences: {
+          autoReminders:      notifConf.autoReminders,
+          reminderDaysBefore: parseInt(notifConf.reminderDaysBefore, 10),
+          overdueAlert:       notifConf.overdueAlert,
+          paymentConfirm:     notifConf.paymentConfirm,
+        },
+      });
+      toast.success("Notification settings saved");
+    } catch { toast.error("Failed to save notification settings"); }
+    setSavingNotif(false);
   };
 
   const savePaymentDetails = async () => {
@@ -310,7 +337,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div style={{ marginTop: 20 }}>
-                <SaveBtn onClick={() => toast.success("Notification settings saved")} label="Save Preferences" />
+                <SaveBtn onClick={saveNotifications} loading={savingNotif} label="Save Preferences" />
               </div>
             </Panel>
           )}

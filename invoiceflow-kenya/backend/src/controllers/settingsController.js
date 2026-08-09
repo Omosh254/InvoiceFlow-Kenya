@@ -5,7 +5,7 @@ const db = require("../config/database");
 const getSettings = async (req, res) => {
   const { rows } = await db.query(
     `SELECT name, email, phone, address, city, kra_pin, invoice_prefix,
-            invoice_counter, plan, payment_details
+            invoice_counter, plan, payment_details, notification_preferences
      FROM businesses WHERE id = $1`,
     [req.businessId]
   );
@@ -23,6 +23,9 @@ const getSettings = async (req, res) => {
       invoicePrefix:  b.invoice_prefix || "INV",
       subscriptionPlan: b.plan,
       paymentDetails: b.payment_details || {},
+      notificationPreferences: b.notification_preferences || {
+        autoReminders: true, reminderDaysBefore: 3, overdueAlert: true, paymentConfirm: true,
+      },
     },
   });
 };
@@ -31,8 +34,19 @@ const getSettings = async (req, res) => {
 const updateSettings = async (req, res) => {
   const {
     businessName, phone, address, city, kraPin,
-    invoicePrefix, paymentDetails,
+    invoicePrefix, paymentDetails, notificationPreferences,
   } = req.body;
+
+  let notifPrefs = null;
+  if (notificationPreferences && typeof notificationPreferences === "object") {
+    const days = parseInt(notificationPreferences.reminderDaysBefore, 10);
+    notifPrefs = {
+      autoReminders:      Boolean(notificationPreferences.autoReminders),
+      reminderDaysBefore: [1, 3, 7, 14].includes(days) ? days : 3,
+      overdueAlert:       Boolean(notificationPreferences.overdueAlert),
+      paymentConfirm:     Boolean(notificationPreferences.paymentConfirm),
+    };
+  }
 
   await db.query(
     `UPDATE businesses SET
@@ -43,6 +57,7 @@ const updateSettings = async (req, res) => {
        kra_pin         = COALESCE($6, kra_pin),
        invoice_prefix  = COALESCE($7, invoice_prefix),
        payment_details = COALESCE($8, payment_details),
+       notification_preferences = COALESCE($9, notification_preferences),
        updated_at      = NOW()
      WHERE id = $1`,
     [
@@ -54,6 +69,7 @@ const updateSettings = async (req, res) => {
       kraPin        || null,
       invoicePrefix || null,
       paymentDetails ? JSON.stringify(paymentDetails) : null,
+      notifPrefs ? JSON.stringify(notifPrefs) : null,
     ]
   );
 
