@@ -155,7 +155,7 @@ const getInvoices = async ({ businessId, clientId, page = 1, limit = 10 }) => {
   const offset = (page - 1) * limit;
   const [{ rows }, { rows: countRows }] = await Promise.all([
     db.query(
-      `SELECT invoice_number, status, total_cents, paid_cents, due_at, issued_at
+      `SELECT id, invoice_number, status, total_cents, paid_cents, due_at, issued_at, paid_at
        FROM invoices
        WHERE client_id = $1 AND business_id = $2
        ORDER BY issued_at DESC
@@ -168,7 +168,18 @@ const getInvoices = async ({ businessId, clientId, page = 1, limit = 10 }) => {
     ),
   ]);
 
-  return db.paginate(rows, countRows[0].count, page, limit);
+  const invoices = rows.map((r) => ({
+    id:            r.id,
+    invoiceNumber: r.invoice_number,
+    status:        r.status,
+    total:         (r.total_cents || 0) / 100,
+    paid:          (r.paid_cents  || 0) / 100,
+    dueAt:         r.due_at,
+    issuedAt:      r.issued_at,
+    paidAt:        r.paid_at,
+  }));
+
+  return db.paginate(invoices, countRows[0].count, page, limit);
 };
 
 module.exports = { create, findById, findAll, update, remove, getInvoices };
