@@ -36,15 +36,6 @@ const sendEmail = async ({ to, subject, html, invoiceId, businessId }) => {
       to,
       subject,
       html,
-      attachments: [
-        {
-          filename: "logo.png",
-          path: LOGO_PATH,
-          cid: "invoiceflow-logo",
-          contentType: "image/png",
-          contentDisposition: "inline",
-        },
-      ],
     });
 
     await logReminder({ invoiceId, businessId, channel: "email", status: "sent", message: subject });
@@ -186,7 +177,9 @@ const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
   const pd      = invoice.business?.paymentDetails || {};
   const bizName = invoice.business?.name || "InvoiceFlow Kenya";
   const bizPhone = invoice.business?.phone || "";
-  const logoUrl = "cid:invoiceflow-logo";
+  const logoUrl = process.env.PUBLIC_APP_URL
+    ? `${process.env.PUBLIC_APP_URL}/logo.png`
+    : (process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}/logo.png` : "");
 
   const isOverdue = new Date(invoice.dueAt) < new Date();
 
@@ -226,7 +219,7 @@ const buildEmailHTML = ({ invoice, outstanding, outstandingFmt, dueDate }) => {
             <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td>
-                  <img src="${logoUrl}" width="40" height="40" alt="InvoiceFlow" style="display:inline-block;vertical-align:middle;margin-right:10px;border-radius:8px;">
+                  ${logoUrl ? `<img src="${logoUrl}" width="40" height="40" alt="" style="display:inline-block;vertical-align:middle;margin-right:10px;border-radius:8px;">` : ""}
                   <span style="font-size:18px;font-weight:800;color:#0d6e3f;vertical-align:middle;">${bizName}</span>
                 </td>
               </tr>

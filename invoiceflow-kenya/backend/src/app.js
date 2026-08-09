@@ -46,6 +46,13 @@ morgan.token("reqid", (req) => req.id);
 app.use(morgan(":reqid :method :url :status :response-time ms",
   { stream: { write: (msg) => logger.http(msg.trim()) } }));
 
+// Public logo for email templates (served cross-origin so email clients can load it)
+app.get("/logo.png", (_req, res) => {
+  res.set("Cross-Origin-Resource-Policy", "cross-origin");
+  res.set("Cache-Control", "public, max-age=86400");
+  res.sendFile(require("path").resolve(__dirname, "assets/logo-email.png"));
+});
+
 app.get("/health", (_req, res) =>
   res.json({ status: "ok", service: "InvoiceFlow Kenya API", version: "2.0.0" }));
 
